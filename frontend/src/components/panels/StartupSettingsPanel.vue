@@ -7,7 +7,9 @@ import type {
   StartupSettings,
   StartupValue,
 } from "../../types/api";
+import { startupHelp } from "../../domain/settingsHelp";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import SettingHelp from "../common/SettingHelp.vue";
 
 defineProps<{ guilds: SettingsGuild[] }>();
 
@@ -426,7 +428,13 @@ onUnmounted(() => {
         >
           <div class="startup-row">
             <div>
-              <strong>{{ field.label }}</strong>
+              <div class="setting-label">
+                <strong>{{ field.label }}</strong>
+                <SettingHelp
+                  :label="field.label"
+                  :text="startupHelp[field.key]"
+                />
+              </div>
               <p class="startup-summary">{{ abbreviated(field.current) }}</p>
               <p v-if="field.current !== field.saved" class="startup-next">
                 재시동 후 · {{ abbreviated(field.saved) }}
@@ -567,9 +575,15 @@ onUnmounted(() => {
           :key="item.provider"
           class="startup-field"
         >
-          <label :for="`credential-${item.provider}`"
-            >{{ item.provider }} 새 API 키</label
-          >
+          <div class="setting-label">
+            <label :for="`credential-${item.provider}`"
+              >{{ item.provider }} 새 API 키</label
+            >
+            <SettingHelp
+              :label="`${item.provider} 새 API 키`"
+              :text="`${item.provider}를 사용하는 답변·기억 요청에 적용할 인증 키를 바꿔요.`"
+            />
+          </div>
           <output
             >현재 {{ item.current ? "등록됨" : "미등록" }} / 재시동 후
             {{ item.saved ? "등록됨" : "미등록" }}

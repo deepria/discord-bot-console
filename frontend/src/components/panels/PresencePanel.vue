@@ -10,6 +10,7 @@ import {
 } from "../../domain/presence";
 import { formatKst } from "../../utils/format";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import SettingHelp from "../common/SettingHelp.vue";
 
 const props = defineProps<{ canManage: boolean }>();
 const store = useOperationsStore();
@@ -141,7 +142,13 @@ watch(presencePending, (pending, wasPending) => {
         @submit.prevent="confirming = true"
         @input="dirty = true"
       >
-        <label for="presence-mode">상태 설정 방식</label>
+        <div class="setting-label">
+          <label for="presence-mode">상태 설정 방식</label>
+          <SettingHelp
+            label="상태 설정 방식"
+            text="Auto는 온라인 상태와 ‘대기 중’ 활동을 표시하고, Manual은 직접 지정한 상태와 활동을 표시해요."
+          />
+        </div>
         <select
           id="presence-mode"
           v-model="draft.mode"
@@ -156,7 +163,13 @@ watch(presencePending, (pending, wasPending) => {
           지원 예정입니다.
         </p>
         <template v-else>
-          <label for="presence-status">접속 상태</label>
+          <div class="setting-label">
+            <label for="presence-status">접속 상태</label>
+            <SettingHelp
+              label="접속 상태"
+              text="Discord에서 리오가 온라인, 자리 비움, 방해 금지, 오프라인 표시 중 어떤 상태로 보일지 정해요."
+            />
+          </div>
           <select
             id="presence-status"
             v-model="draft.status"
@@ -170,7 +183,13 @@ watch(presencePending, (pending, wasPending) => {
               {{ STATUS_LABELS[status] }}
             </option>
           </select>
-          <label for="presence-activity">활동 유형</label>
+          <div class="setting-label">
+            <label for="presence-activity">활동 유형</label>
+            <SettingHelp
+              label="활동 유형"
+              text="활동 문구 앞에 ‘플레이 중’, ‘시청 중’, ‘듣는 중’ 중 무엇을 표시할지 정해요."
+            />
+          </div>
           <select
             id="presence-activity"
             v-model="draft.activity_type"
@@ -184,7 +203,13 @@ watch(presencePending, (pending, wasPending) => {
               {{ ACTIVITY_LABELS[activity] }}
             </option>
           </select>
-          <label for="presence-text">활동 문구</label>
+          <div class="setting-label">
+            <label for="presence-text">활동 문구</label>
+            <SettingHelp
+              label="활동 문구"
+              text="Discord 프로필에 표시할 활동 내용을 바꿔요."
+            />
+          </div>
           <input
             id="presence-text"
             v-model="draft.activity_text"

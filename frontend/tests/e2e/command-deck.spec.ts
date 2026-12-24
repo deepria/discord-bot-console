@@ -213,8 +213,16 @@ test("settings sections keep headings, forms and records separated", async ({
   await page.getByRole("button", { name: "지침·지식", exact: true }).click();
   await page.getByRole("button", { name: "항목 추가" }).click();
   const content = page.getByRole("region", { name: "동적 지침과 운영 지식" });
-  const field = content.getByLabel("항목 ID");
+  const field = content.getByRole("textbox", { name: "항목 ID", exact: true });
   await expect(field).toBeVisible();
+  await content
+    .getByRole("button", { name: "항목 ID 도움말", exact: true })
+    .click();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "저장한 뒤에는 고정돼요",
+  );
+  await field.click();
+  await expect(page.getByRole("tooltip")).toBeHidden();
   const label = field.locator("..");
   await expect(label).toHaveCSS("row-gap", "8px");
   const toolbar = await content.locator(".content-toolbar").boundingBox();

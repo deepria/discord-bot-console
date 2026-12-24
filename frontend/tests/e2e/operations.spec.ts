@@ -198,6 +198,29 @@ test("settings search keeps runtime values visible and hides editing for a viewe
   ).toBeHidden();
   await page.getByRole("button", { name: "검색과 세계관" }).click();
   await expect(page.getByText("웹 검색", { exact: true })).toBeVisible();
+  const help = page.getByRole("button", {
+    name: "웹 검색 도움말",
+    exact: true,
+  });
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toBeHidden();
+  if (test.info().project.name === "mobile") {
+    await help.tap();
+    await expect(tooltip).toContainText("웹 검색 결과를 사용할 수 있어요");
+    await help.tap();
+  } else {
+    await help.hover();
+    await expect(tooltip).toContainText("웹 검색 결과를 사용할 수 있어요");
+    await tooltip.hover();
+    await expect(tooltip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await page.keyboard.press("Tab");
+    await expect(help).toBeFocused();
+    await expect(tooltip).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await expect(tooltip).toBeHidden();
   await expect(page.getByText("1234567890")).toBeHidden();
   const search = page.getByRole("searchbox", { name: "설정 이름 검색" });
   await search.fill("always_reply");

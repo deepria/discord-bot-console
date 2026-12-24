@@ -22,7 +22,6 @@ const {
   runtimeSettings,
   runtimeSettingsError,
   runtimeSettingsLoading,
-  lastRuntimeSettingsAt,
   runtimeConfigAuditEvents,
   runtimeConfigAuditError,
   runtimeConfigAuditLoading,
@@ -93,7 +92,56 @@ function selectScopeById() {
       "guild:서버ID 또는 guild:서버ID:channel:채널ID 형식으로 입력해 주세요.";
 }
 
-const mode = ref<"live" | "startup">("live");
+const sections = [
+  { id: "live", label: "즉시 적용" },
+  { id: "startup", label: "재시동 후 적용", admin: true },
+  { id: "policy", label: "기억·기록 정책" },
+  { id: "presence", label: "Discord 상태" },
+  { id: "content", label: "지침·지식", admin: true },
+  { id: "history", label: "변경 이력" },
+] as const;
+const section = ref<(typeof sections)[number]["id"]>("live");
+const hasOpenedStartup = ref(false);
+const availableSections = computed(() =>
+  sections.filter(
+    (item) =>
+      !("admin" in item) || (props.workspace && props.canManagePresence),
+  ),
+);
+const category = ref("");
+const auditLimit = ref(10);
+const policyLabels = {
+  memory: "기억",
+  chatlog: "채팅 로그",
+  capture: "수집 범위",
+};
+const policyValues: Record<string, string> = {
+  normal: "읽기 및 저장",
+  read_only: "읽기만",
+  write_only: "저장만",
+  off: "꺼짐",
+  on: "켜짐",
+  all: "모든 메시지",
+  direct: "직접 호출만",
+  inherit: "상속",
+};
+const policySources: Record<string, string> = {
+  override: "직접 설정",
+  global: "전역 상속",
+  server: "서버에서 상속",
+  default: "기본값",
+};
+function openSection(id: (typeof sections)[number]["id"]) {
+  section.value = id;
+  if (id === "startup") hasOpenedStartup.value = true;
+  if (id === "presence") void store.refreshPresence();
+  if (id === "policy") void store.refreshPolicySettings();
+  if (id === "history") void store.refreshRuntimeConfigAuditEvents();
+}
+watch(availableSections, (items) => {
+  if (!items.some((item) => item.id === section.value)) section.value = "live";
+  if (!props.canManagePresence) hasOpenedStartup.value = false;
+});
 const categories = [
   {
     name: "호출과 응답",
@@ -131,21 +179,50 @@ const labels: Record<string, string> = Object.assign(
   {},
   ...categories.map(({ settings }) => settings),
 );
-const groupedSettings = computed(() => {
-  const query = search.value.trim().toLowerCase();
-  const matching = runtimeSettings.value.filter((row) =>
-    `${labels[row.key] ?? ""} ${row.env_name} ${row.key}`
-      .toLowerCase()
-      .includes(query),
-  );
-  return [
+const allGroups = computed(() =>
+  [
     ...categories.map(({ name, settings }) => ({
       name,
-      rows: matching.filter(({ key }) => key in settings),
+      rows: runtimeSettings.value.filter(({ key }) => key in settings),
     })),
-    { name: "기타", rows: matching.filter(({ key }) => !(key in labels)) },
-  ].filter(({ rows }) => rows.length);
+    {
+      name: "기타",
+      rows: runtimeSettings.value.filter(({ key }) => !(key in labels)),
+    },
+  ].filter(({ rows }) => rows.length),
+);
+const activeCategory = computed(
+  () =>
+    allGroups.value.find((group) => group.name === category.value)?.name ??
+    allGroups.value[0]?.name,
+);
+const groupedSettings = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  if (!query)
+    return allGroups.value.filter(
+      (group) => group.name === activeCategory.value,
+    );
+  return allGroups.value
+    .map((group) => ({
+      ...group,
+      rows: group.rows.filter((row) =>
+        `${labels[row.key] ?? ""} ${row.env_name} ${row.key}`
+          .toLowerCase()
+          .includes(query),
+      ),
+    }))
+    .filter(({ rows }) => rows.length);
 });
+function selectCategory(name: string) {
+  search.value = "";
+  category.value = name;
+}
+function settingValue(setting: (typeof runtimeSettings.value)[number]) {
+  if (setting.kind === "bool") return setting.value ? "켜짐" : "꺼짐";
+  if (setting.kind === "context_policy")
+    return setting.value === "full" ? "채널 문맥 포함" : "리오와의 대화만";
+  return setting.display_value;
+}
 const listDraft = ref<string[]>([]);
 const newEntry = ref("");
 function addEntry() {
@@ -294,12 +371,7 @@ watch(
 );
 onMounted(() => {
   panel.value?.focus({ preventScroll: true });
-  if (props.workspace) void store.refreshPresence();
-  void Promise.all([
-    store.refreshRuntimeSettings(),
-    store.refreshRuntimeConfigAuditEvents(),
-    store.refreshPolicySettings(),
-  ]);
+  void store.refreshRuntimeSettings();
 });
 </script>
 
@@ -314,7 +386,6 @@ onMounted(() => {
   >
     <header class="monitor-panel-header">
       <div>
-        <span>설정</span>
         <h2 id="runtime-settings-title">리오 설정</h2>
       </div>
       <button
@@ -327,209 +398,240 @@ onMounted(() => {
         ×
       </button>
     </header>
-    <nav
-      v-if="workspace && canManagePresence"
-      class="settings-actions"
-      aria-label="설정 적용 시점"
-    >
-      <button
-        type="button"
-        :aria-pressed="mode === 'live'"
-        @click="mode = 'live'"
-      >
-        즉시 적용
-      </button>
-      <button
-        type="button"
-        :aria-pressed="mode === 'startup'"
-        @click="mode = 'startup'"
-      >
-        재시동 후 적용
-      </button>
-    </nav>
-    <StartupSettingsPanel
-      v-if="mode === 'startup' && canManagePresence"
-      :guilds="guilds"
-    />
-    <template v-else>
-      <div class="panel-state-line">
-        <i aria-hidden="true"></i>
-        {{ runtimeSettingsLoading ? "불러오는 중" : "저장 후 적용" }}
-      </div>
-      <div class="panel-content stack">
-        <PresencePanel :can-manage="canManagePresence ?? false" />
-        <ConsoleContentPanel v-if="workspace && canManagePresence" />
-        <p class="panel-footnote">
-          Discord `/config`과 같은 runtime override 상태입니다. 변경은 관리자
-          확인 뒤 Bot의 동일한 검증 서비스로 적용됩니다.
-        </p>
-        <p v-if="runtimeSettingsError" class="inline-alert">
-          설정을 읽지 못했습니다. {{ runtimeSettingsError }}
-        </p>
-        <p
-          v-else-if="!runtimeSettings.length && !runtimeSettingsLoading"
-          class="panel-footnote"
+    <div class="settings-layout">
+      <nav class="settings-navigation" aria-label="리오 설정 메뉴">
+        <button
+          v-for="item in availableSections"
+          :key="item.id"
+          type="button"
+          :aria-pressed="section === item.id"
+          @click="openSection(item.id)"
         >
-          표시할 런타임 설정이 없습니다.
-        </p>
-        <div v-else class="settings-list" aria-label="런타임 설정 목록">
-          <label v-if="workspace" class="settings-search">
-            설정 이름 검색
-            <input v-model="search" type="search" />
-          </label>
-          <p v-if="workspace && search && !groupedSettings.length">
-            일치하는 설정이 없습니다.
-          </p>
-          <template v-for="group in groupedSettings" :key="group.name">
-            <h3>{{ group.name }}</h3>
-            <article v-for="setting in group.rows" :key="setting.key">
-              <div>
-                <strong>{{ labels[setting.key] ?? setting.env_name }}</strong>
-                <small v-if="labels[setting.key]">{{ setting.env_name }}</small>
-                <small>{{ constraint(setting) }}</small>
-              </div>
-              <output>{{ setting.display_value }}</output>
-              <span :class="`source-${setting.source}`">
-                {{ setting.source === "db" ? "저장한 값" : "시작 기본값" }}
-              </span>
-              <div
-                v-if="!workspace || canManagePresence"
-                class="settings-actions"
-              >
-                <button
-                  type="button"
-                  :disabled="Boolean(runtimeSettingPending)"
-                  @click="beginEdit(setting)"
-                >
-                  수정
-                </button>
-                <button
-                  v-if="setting.source === 'db'"
-                  type="button"
-                  :disabled="Boolean(runtimeSettingPending)"
-                  @click="requestReset(setting)"
-                >
-                  기본값으로
-                </button>
-              </div>
-            </article>
-          </template>
-        </div>
-        <form
-          v-if="editing && !confirming"
-          class="settings-editor"
-          @submit.prevent="prepareWrite"
-        >
-          <label :for="`setting-${editing.key}`"
-            >{{ labels[editing.key] ?? editing.env_name }} 새 값</label
-          >
-          <select
-            v-if="editing.kind === 'bool'"
-            :id="`setting-${editing.key}`"
-            v-model="draft"
-          >
-            <option value="on">켜기</option>
-            <option value="off">끄기</option>
-          </select>
-          <select
-            v-else-if="editing.key === 'external_context_policy'"
-            :id="`setting-${editing.key}`"
-            v-model="draft"
-          >
-            <option value="bot_interactions_only">리오와의 대화만</option>
-            <option value="full">채널 문맥 포함</option>
-          </select>
-          <template
-            v-else-if="
-              editing.kind === 'prefixes' || editing.kind === 'channel_ids'
-            "
-          >
-            <label v-if="editing.kind === 'channel_ids' && guilds.length"
-              >채널 선택
-              <select @change="addChannel">
-                <option value="">채널 이름</option>
-                <optgroup
-                  v-for="guild in guilds"
-                  :key="guild.id"
-                  :label="guild.name"
-                >
-                  <option
-                    v-for="channel in guild.channels"
-                    :key="channel.id"
-                    :value="channel.id"
-                  >
-                    #{{ channel.name }}
-                  </option>
-                </optgroup>
-              </select>
-            </label>
-            <ul v-if="listDraft.length">
-              <li v-for="(entry, index) in listDraft" :key="entry">
-                {{
-                  guilds
-                    .flatMap((guild) => guild.channels)
-                    .find((channel) => channel.id === entry)?.name ?? entry
-                }}
-                <button
-                  type="button"
-                  :aria-label="`${entry} 삭제`"
-                  @click="listDraft.splice(index, 1)"
-                >
-                  삭제
-                </button>
-              </li>
-            </ul>
-            <div>
-              <input
-                :id="`setting-${editing.key}`"
-                v-model="newEntry"
-                :inputmode="editing.kind === 'channel_ids' ? 'numeric' : 'text'"
-                @keydown.enter.prevent="addEntry"
-              />
-              <button
-                type="button"
-                :disabled="!newEntry.trim()"
-                @click="addEntry"
-              >
-                추가
-              </button>
-            </div>
-          </template>
-          <input
-            v-else-if="editing.kind === 'int' || editing.kind === 'number'"
-            :id="`setting-${editing.key}`"
-            :value="draft"
-            type="number"
-            required
-            :step="editing.kind === 'int' ? 1 : 'any'"
-            :min="editing.minimum ?? undefined"
-            :max="editing.maximum ?? undefined"
-            @input="draft = ($event.target as HTMLInputElement).value"
-          />
-          <input v-else :id="`setting-${editing.key}`" v-model="draft" />
-          <small
-            >제약: {{ constraint(editing) }}. 적용 전 확인이 필요합니다.</small
-          >
-          <p class="panel-footnote">{{ guidance(editing) }}</p>
-          <div>
-            <button type="submit">확인 단계</button
-            ><button type="button" @click="editing = null">취소</button>
-          </div>
-        </form>
-        <p v-if="runtimeSettingResult" class="panel-footnote">
-          {{ runtimeSettingResult }}
-        </p>
+          {{ item.label }}
+        </button>
+      </nav>
+      <div class="settings-body">
+        <StartupSettingsPanel
+          v-if="hasOpenedStartup && canManagePresence"
+          v-show="section === 'startup'"
+          :guilds="guilds"
+        />
+        <PresencePanel
+          v-if="section === 'presence'"
+          :can-manage="canManagePresence ?? false"
+        />
+        <ConsoleContentPanel
+          v-if="section === 'content' && canManagePresence"
+        />
         <section
-          class="operations-history"
+          v-if="section === 'live'"
+          class="settings-section stack"
+          aria-labelledby="live-settings-title"
+        >
+          <h3 id="live-settings-title">즉시 적용 설정</h3>
+          <p v-if="runtimeSettingsError" class="inline-alert">
+            설정을 읽지 못했습니다. {{ runtimeSettingsError }}
+          </p>
+          <p
+            v-else-if="!runtimeSettings.length && !runtimeSettingsLoading"
+            class="panel-footnote"
+          >
+            표시할 런타임 설정이 없습니다.
+          </p>
+          <div v-else class="settings-list" aria-label="런타임 설정 목록">
+            <label class="settings-search">
+              설정 이름 검색
+              <input v-model="search" type="search" />
+            </label>
+            <nav
+              v-if="allGroups.length > 1"
+              class="settings-filters"
+              aria-label="즉시 적용 분류"
+            >
+              <button
+                v-for="group in allGroups"
+                :key="group.name"
+                type="button"
+                :aria-pressed="!search.trim() && group.name === activeCategory"
+                @click="selectCategory(group.name)"
+              >
+                {{ group.name }}
+              </button>
+            </nav>
+            <p v-if="search && !groupedSettings.length">
+              일치하는 설정이 없습니다.
+            </p>
+            <template v-for="group in groupedSettings" :key="group.name">
+              <h4>{{ group.name }}</h4>
+              <article v-for="setting in group.rows" :key="setting.key">
+                <div>
+                  <strong>{{ labels[setting.key] ?? setting.env_name }}</strong>
+                </div>
+                <output>{{ settingValue(setting) }}</output>
+                <span :class="`source-${setting.source}`">
+                  {{ setting.source === "db" ? "저장한 값" : "시작 기본값" }}
+                </span>
+                <div
+                  v-if="!workspace || canManagePresence"
+                  class="settings-actions"
+                >
+                  <button
+                    type="button"
+                    :disabled="Boolean(runtimeSettingPending)"
+                    :aria-label="`${labels[setting.key] ?? setting.env_name} 수정`"
+                    :aria-expanded="editing?.key === setting.key && !confirming"
+                    @click="
+                      editing?.key === setting.key
+                        ? (editing = null)
+                        : beginEdit(setting)
+                    "
+                  >
+                    수정
+                  </button>
+                  <button
+                    v-if="setting.source === 'db'"
+                    type="button"
+                    :disabled="Boolean(runtimeSettingPending)"
+                    :aria-label="`${labels[setting.key] ?? setting.env_name} 기본값으로`"
+                    @click="requestReset(setting)"
+                  >
+                    기본값으로
+                  </button>
+                </div>
+                <form
+                  v-if="editing?.key === setting.key && !confirming"
+                  class="settings-editor row-editor"
+                  @submit.prevent="prepareWrite"
+                >
+                  <label :for="`setting-${editing.key}`"
+                    >{{ labels[editing.key] ?? editing.env_name }} 새 값</label
+                  >
+                  <select
+                    v-if="editing.kind === 'bool'"
+                    :id="`setting-${editing.key}`"
+                    v-model="draft"
+                  >
+                    <option value="on">켜기</option>
+                    <option value="off">끄기</option>
+                  </select>
+                  <select
+                    v-else-if="editing.key === 'external_context_policy'"
+                    :id="`setting-${editing.key}`"
+                    v-model="draft"
+                  >
+                    <option value="bot_interactions_only">
+                      리오와의 대화만
+                    </option>
+                    <option value="full">채널 문맥 포함</option>
+                  </select>
+                  <template
+                    v-else-if="
+                      editing.kind === 'prefixes' ||
+                      editing.kind === 'channel_ids'
+                    "
+                  >
+                    <label
+                      v-if="editing.kind === 'channel_ids' && guilds.length"
+                      >채널 선택
+                      <select @change="addChannel">
+                        <option value="">채널 이름</option>
+                        <optgroup
+                          v-for="guild in guilds"
+                          :key="guild.id"
+                          :label="guild.name"
+                        >
+                          <option
+                            v-for="channel in guild.channels"
+                            :key="channel.id"
+                            :value="channel.id"
+                          >
+                            #{{ channel.name }}
+                          </option>
+                        </optgroup>
+                      </select>
+                    </label>
+                    <ul v-if="listDraft.length">
+                      <li v-for="(entry, index) in listDraft" :key="entry">
+                        {{
+                          guilds
+                            .flatMap((guild) => guild.channels)
+                            .find((channel) => channel.id === entry)?.name ??
+                          entry
+                        }}
+                        <button
+                          type="button"
+                          :aria-label="`${entry} 삭제`"
+                          @click="listDraft.splice(index, 1)"
+                        >
+                          삭제
+                        </button>
+                      </li>
+                    </ul>
+                    <div>
+                      <input
+                        :id="`setting-${editing.key}`"
+                        v-model="newEntry"
+                        :inputmode="
+                          editing.kind === 'channel_ids' ? 'numeric' : 'text'
+                        "
+                        @keydown.enter.prevent="addEntry"
+                      />
+                      <button
+                        type="button"
+                        :disabled="!newEntry.trim()"
+                        @click="addEntry"
+                      >
+                        추가
+                      </button>
+                    </div>
+                  </template>
+                  <input
+                    v-else-if="
+                      editing.kind === 'int' || editing.kind === 'number'
+                    "
+                    :id="`setting-${editing.key}`"
+                    :value="draft"
+                    type="number"
+                    required
+                    :step="editing.kind === 'int' ? 1 : 'any'"
+                    :min="editing.minimum ?? undefined"
+                    :max="editing.maximum ?? undefined"
+                    @input="draft = ($event.target as HTMLInputElement).value"
+                  />
+                  <input
+                    v-else
+                    :id="`setting-${editing.key}`"
+                    v-model="draft"
+                  />
+                  <small
+                    >제약: {{ constraint(editing) }}. 적용 전 확인이
+                    필요합니다.</small
+                  >
+                  <p class="panel-footnote">{{ guidance(editing) }}</p>
+                  <div>
+                    <button type="submit">확인 단계</button
+                    ><button type="button" @click="editing = null">취소</button>
+                  </div>
+                </form>
+              </article>
+            </template>
+          </div>
+          <p v-if="runtimeSettingResult" class="panel-footnote">
+            {{ runtimeSettingResult }}
+          </p>
+        </section>
+        <section
+          v-if="section === 'policy'"
+          class="settings-section stack"
           aria-labelledby="policy-settings-title"
         >
-          <h3 id="policy-settings-title">MEMORY &amp; CHATLOG POLICY</h3>
+          <h3 id="policy-settings-title">기억·기록 정책</h3>
           <p>전역·서버·채널별 적용값과 상속 상태를 확인하고 바꿀 수 있어요.</p>
           <p v-if="policySettingsLoading">정책을 읽는 중입니다.</p>
           <p v-else-if="policySettingsError" class="inline-alert">
             정책을 읽지 못했습니다. {{ policySettingsError }}
           </p>
-          <div v-else class="policy-list" aria-label="Memory 및 chatlog 정책">
+          <div v-else class="policy-list" aria-label="범위별 기억·기록 정책">
             <label
               >설정 범위
               <select v-model="selectedScope" @change="editingPolicy = null">
@@ -542,57 +644,51 @@ onMounted(() => {
                 </option>
               </select>
             </label>
-            <form v-if="canManagePresence" @submit.prevent="selectScopeById">
-              <label
-                >범위 ID
-                <input v-model="scopeInput" placeholder="guild:123:channel:456"
-              /></label>
-              <button type="submit">범위 열기</button>
-            </form>
+            <details v-if="canManagePresence">
+              <summary>범위 ID로 열기</summary>
+              <form class="settings-editor" @submit.prevent="selectScopeById">
+                <label
+                  >범위 ID
+                  <input
+                    v-model="scopeInput"
+                    placeholder="guild:123:channel:456"
+                /></label>
+                <button type="submit">범위 열기</button>
+              </form>
+            </details>
             <p v-if="policyWriteError" class="inline-alert" role="alert">
               {{ policyWriteError }}
             </p>
-            <article v-for="policy in [displayedPolicy]" :key="policy.scope">
-              <strong>{{ policy.scope }}</strong>
+            <article
+              v-for="(label, key) in policyLabels"
+              :key="key"
+              class="policy-row"
+            >
+              <strong>{{ label }}</strong>
               <span
-                >MEMORY {{ policy.memory_effective }} /
-                {{ policy.memory_source }}
-                <button
-                  v-if="!workspace || canManagePresence"
-                  type="button"
-                  @click="
-                    editPolicy('memory', policy.scope, policy.memory_override)
-                  "
-                >
-                  EDIT
-                </button></span
+                >{{
+                  policyValues[displayedPolicy[`${key}_effective`]] ??
+                  displayedPolicy[`${key}_effective`]
+                }}
+                <small>{{
+                  policySources[displayedPolicy[`${key}_source`]] ??
+                  displayedPolicy[`${key}_source`]
+                }}</small>
+              </span>
+              <button
+                v-if="!workspace || canManagePresence"
+                type="button"
+                :aria-label="`${label} 정책 수정`"
+                @click="
+                  editPolicy(
+                    key,
+                    displayedPolicy.scope,
+                    displayedPolicy[`${key}_override`],
+                  )
+                "
               >
-              <span
-                >CHATLOG {{ policy.chatlog_effective }} /
-                {{ policy.chatlog_source }}
-                <button
-                  v-if="!workspace || canManagePresence"
-                  type="button"
-                  @click="
-                    editPolicy('chatlog', policy.scope, policy.chatlog_override)
-                  "
-                >
-                  EDIT
-                </button></span
-              >
-              <span
-                >CAPTURE {{ policy.capture_effective }} /
-                {{ policy.capture_source }}
-                <button
-                  v-if="!workspace || canManagePresence"
-                  type="button"
-                  @click="
-                    editPolicy('capture', policy.scope, policy.capture_override)
-                  "
-                >
-                  EDIT
-                </button></span
-              >
+                수정
+              </button>
             </article>
           </div>
           <form
@@ -600,11 +696,10 @@ onMounted(() => {
             class="settings-editor"
             @submit.prevent="confirmingPolicy = true"
           >
-            <label
-              >{{ editingPolicy.policy.toUpperCase() }} /
-              {{ editingPolicy.scope }}</label
+            <label :for="'policy-value'"
+              >{{ policyLabels[editingPolicy.policy] }} 설정</label
             >
-            <select v-model="editingPolicy.value">
+            <select id="policy-value" v-model="editingPolicy.value">
               <option v-if="editingPolicy.scope !== 'global'" value="inherit">
                 상속
               </option>
@@ -617,12 +712,11 @@ onMounted(() => {
                 :key="value"
                 :value="value"
               >
-                {{ value }}
+                {{ policyValues[value] ?? value }}
               </option>
             </select>
             <p class="panel-footnote">
-              범위를 좁히거나 capture 정책을 바꾸면 Bot의 recent context를
-              안전하게 비웁니다.
+              수집 범위를 바꾸면 리오가 보관하던 채널의 최근 문맥을 비워요.
             </p>
             <div>
               <button type="submit">확인 단계</button
@@ -631,10 +725,11 @@ onMounted(() => {
           </form>
         </section>
         <section
-          class="operations-history"
+          v-if="section === 'history'"
+          class="settings-section operations-history"
           aria-labelledby="runtime-audit-title"
         >
-          <h3 id="runtime-audit-title">CONFIGURATION CHANGE HISTORY</h3>
+          <h3 id="runtime-audit-title">설정 변경 이력</h3>
           <p v-if="runtimeConfigAuditLoading">감사 이력을 읽는 중입니다.</p>
           <p v-else-if="runtimeConfigAuditError" class="inline-alert">
             감사 이력을 읽지 못했습니다. {{ runtimeConfigAuditError }}
@@ -643,35 +738,51 @@ onMounted(() => {
             기록된 런타임 설정 변경이 없습니다.
           </p>
           <ol v-else>
-            <li v-for="event in runtimeConfigAuditEvents" :key="event.id">
+            <li
+              v-for="event in runtimeConfigAuditEvents.slice(0, auditLimit)"
+              :key="event.id"
+            >
               <strong
-                >{{ event.action }} / {{ event.outcome.toUpperCase() }}</strong
+                >{{
+                  event.action === "runtime_config.reset"
+                    ? "기본값 복원"
+                    : "설정 변경"
+                }}
+                · {{ event.outcome === "success" ? "성공" : "실패" }}</strong
               >
               <span
-                >{{ event.target }} · {{ event.actor_kind.toUpperCase() }}</span
+                >{{ labels[event.target] ?? event.target }} ·
+                {{
+                  event.actor_kind === "discord"
+                    ? "Discord"
+                    : event.actor_kind === "console"
+                      ? "콘솔"
+                      : "시스템"
+                }}</span
               >
               <time>{{ formatKst(event.occurred_at) }}</time>
             </li>
           </ol>
-          <p>변경 값과 대화 내용은 감사 이력에 저장하지 않습니다.</p>
+          <button
+            v-if="auditLimit < runtimeConfigAuditEvents.length"
+            type="button"
+            @click="auditLimit += 10"
+          >
+            이전 기록 더 보기
+          </button>
         </section>
-        <p class="panel-footnote">
-          LAST SNAPSHOT / {{ formatKst(lastRuntimeSettingsAt) }}
-        </p>
       </div>
-    </template>
+    </div>
   </aside>
   <ConfirmDialog
     :open="Boolean(confirming && editing)"
     :title="
-      confirming === 'reset'
-        ? 'DB override를 초기화할까요?'
-        : 'Runtime 설정을 변경할까요?'
+      confirming === 'reset' ? '기본값으로 되돌릴까요?' : '설정을 적용할까요?'
     "
     :description="
       confirming === 'reset'
-        ? `${editing?.env_name}의 DB override를 지우고 startup 값으로 되돌립니다. ${editing ? guidance(editing) : ''}`
-        : `${editing?.env_name}을 ${draft}(으)로 적용합니다. ${editing ? guidance(editing) : ''} 적용 뒤 서버 snapshot을 다시 확인합니다.`
+        ? `${editing ? (labels[editing.key] ?? editing.env_name) : ''}을 봇의 시작 기본값으로 되돌려요.`
+        : `${editing ? (labels[editing.key] ?? editing.env_name) : ''}을 ${draft === 'on' ? '켜짐' : draft === 'off' ? '꺼짐' : draft}(으)로 적용해요.`
     "
     :confirm-label="runtimeSettingPending ? '적용 중…' : '적용'"
     @confirm="confirmWrite"
@@ -679,8 +790,8 @@ onMounted(() => {
   />
   <ConfirmDialog
     :open="confirmingPolicy"
-    title="Policy override를 변경할까요?"
-    :description="`${editingPolicy?.policy.toUpperCase()}을 ${editingPolicy?.value}(으)로 적용합니다. 정책 변경 뒤 Bot은 stale recent context를 비웁니다.`"
+    title="기억·기록 정책을 변경할까요?"
+    :description="`${editingPolicy ? policyLabels[editingPolicy.policy] : ''} 정책을 ${editingPolicy ? (policyValues[editingPolicy.value] ?? editingPolicy.value) : ''}(으)로 적용해요.`"
     :confirm-label="policySettingPending ? '적용 중…' : '적용'"
     @confirm="confirmPolicyWrite"
     @cancel="confirmingPolicy = false"

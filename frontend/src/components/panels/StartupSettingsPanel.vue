@@ -22,7 +22,9 @@ const routeNames: Record<string, string> = {
   clock: "현재 시각",
   general: "일반 답변",
 };
-const form = ref<HTMLFormElement>();
+const selectedGroup = ref("");
+const openField = ref("");
+const credentialGroup = "제공자 키";
 const snapshot = ref<StartupSettings>();
 const credentials = ref<Record<string, string | null>>({});
 const changes = ref<Record<string, StartupValue | null>>({});
@@ -65,8 +67,21 @@ const fields = computed(
 const awaiting = computed(() =>
   fields.value.filter((field) => field.current !== field.saved),
 );
+const groupNames = computed(() => [
+  ...(snapshot.value?.groups.map((group) => group.name) ?? []),
+  ...(snapshot.value?.credentials.length ? [credentialGroup] : []),
+]);
+const activeGroup = computed(() =>
+  groupNames.value.includes(selectedGroup.value)
+    ? selectedGroup.value
+    : groupNames.value[0],
+);
 const groups = computed(() => {
   const query = search.value.trim().toLowerCase();
+  if (!query)
+    return (snapshot.value?.groups ?? []).filter(
+      (group) => group.name === activeGroup.value,
+    );
   return (snapshot.value?.groups ?? [])
     .map((group) => ({
       name: group.name,
@@ -78,6 +93,50 @@ const groups = computed(() => {
     }))
     .filter((group) => group.fields.length);
 });
+const shownCredentials = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  return (snapshot.value?.credentials ?? []).filter((item) =>
+    query
+      ? `${credentialGroup} api key ${item.provider}`.includes(query)
+      : activeGroup.value === credentialGroup,
+  );
+});
+function selectGroup(name: string) {
+  search.value = "";
+  selectedGroup.value = name;
+}
+function abbreviated(value: StartupValue) {
+  const text = visible(value).replace(/\s+/g, " ");
+  return text.length > 90 ? `${text.slice(0, 90)}…` : text;
+}
+function checkDraft() {
+  for (const group of snapshot.value?.groups ?? []) {
+    for (const field of group.fields) {
+      if (!(field.key in changes.value) || changes.value[field.key] === null)
+        continue;
+      const value = changes.value[field.key];
+      const numeric = field.kind === "int" || field.kind === "number";
+      const invalidNumber =
+        numeric &&
+        (typeof value !== "number" ||
+          !Number.isFinite(value) ||
+          (field.kind === "int" && !Number.isInteger(value)) ||
+          (field.minimum !== null && value < field.minimum) ||
+          (field.maximum !== null && value > field.maximum));
+      const requiredText = field.kind === "text" || field.kind === "multiline";
+      if (
+        invalidNumber ||
+        (requiredText && typeof value === "string" && !value.trim())
+      ) {
+        selectGroup(group.name);
+        openField.value = field.key;
+        error.value = `${field.label}의 입력값을 확인해 주세요.`;
+        return false;
+      }
+    }
+  }
+  return true;
+}
 const status = computed(() => {
   switch (snapshot.value?.operation?.state) {
     case "applying":
@@ -154,7 +213,7 @@ async function save(): Promise<StartupSettings | undefined> {
 }
 
 async function submit(apply = false) {
-  if (busy.value || working.value) return;
+  if (busy.value || working.value || !checkDraft()) return;
   busy.value = true;
   error.value = "";
   try {
@@ -251,7 +310,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="panel-content stack" aria-labelledby="startup-title">
+  <section class="settings-section stack" aria-labelledby="startup-title">
     <h3 id="startup-title">재시동 후 적용</h3>
     <p v-if="status" role="status">{{ status }}</p>
     <p v-if="error" class="inline-alert" role="alert">{{ error }}</p>
@@ -262,11 +321,11 @@ onUnmounted(() => {
 
     <form
       v-if="snapshot"
-      ref="form"
       class="startup-settings stack"
+      novalidate
       @submit.prevent="submit()"
     >
-      <div class="startup-actions">
+      <div v-if="dirty || snapshot.saved_revision" class="startup-actions">
         <p v-if="snapshot.saved_revision" role="status">
           재시동 대기
           {{
@@ -283,7 +342,7 @@ onUnmounted(() => {
           <button
             type="submit"
             :disabled="busy || working || (!dirty && !snapshot.saved_revision)"
-            @click.prevent="form?.reportValidity() && (confirming = 'apply')"
+            @click.prevent="checkDraft() && (confirming = 'apply')"
           >
             {{ dirty ? "저장하고 리오 재시동" : "지금 재시동" }}
           </button>
@@ -298,13 +357,6 @@ onUnmounted(() => {
             편집 취소
           </button>
           <button
-            type="button"
-            :disabled="busy || working || dirty"
-            @click="refresh()"
-          >
-            다시 불러오기
-          </button>
-          <button
             v-if="snapshot.saved_revision"
             type="button"
             :disabled="busy || working"
@@ -314,11 +366,33 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-      <label class="settings-search">
-        재시동 설정 검색
-        <input v-model="search" type="search" />
-      </label>
-      <p v-if="!groups.length">일치하는 설정이 없어요.</p>
+      <div class="startup-tools">
+        <label class="settings-search">
+          재시동 설정 검색
+          <input v-model="search" type="search" />
+        </label>
+        <button
+          type="button"
+          :disabled="busy || working || dirty"
+          @click="refresh()"
+        >
+          새로고침
+        </button>
+      </div>
+      <nav class="settings-filters" aria-label="재시동 설정 분류">
+        <button
+          v-for="name in groupNames"
+          :key="name"
+          type="button"
+          :aria-pressed="!search.trim() && name === activeGroup"
+          @click="selectGroup(name)"
+        >
+          {{ name }}
+        </button>
+      </nav>
+      <p v-if="!groups.length && !shownCredentials.length">
+        일치하는 설정이 없어요.
+      </p>
       <fieldset
         v-for="group in groups"
         :key="group.name"
@@ -326,125 +400,161 @@ onUnmounted(() => {
         class="startup-group"
       >
         <legend>{{ group.name }}</legend>
-        <div v-if="group.name === '호출과 검색 조건'" class="startup-field">
-          <label for="routing-sample">검색 조건 시험 메시지</label>
-          <input
-            id="routing-sample"
-            v-model="sample"
-            maxlength="2000"
-            @keydown.enter.prevent="preview"
-          />
-          <button type="button" :disabled="!sample.trim()" @click="preview">
-            분류 확인
-          </button>
-          <output v-if="sampleResult">{{ sampleResult }}</output>
-        </div>
+        <details
+          v-if="group.name === '호출과 검색 조건'"
+          class="startup-rule-preview"
+        >
+          <summary>검색 조건 시험</summary>
+          <div class="startup-editor">
+            <label for="routing-sample">검색 조건 시험 메시지</label>
+            <input
+              id="routing-sample"
+              v-model="sample"
+              maxlength="2000"
+              @keydown.enter.prevent="preview"
+            />
+            <button type="button" :disabled="!sample.trim()" @click="preview">
+              분류 확인
+            </button>
+            <output v-if="sampleResult">{{ sampleResult }}</output>
+          </div>
+        </details>
         <article
           v-for="field in group.fields"
           :key="field.key"
           class="startup-field"
         >
-          <label :for="`startup-${field.key}`">{{ field.label }}</label>
-          <dl class="startup-values">
+          <div class="startup-row">
             <div>
-              <dt>현재 적용값</dt>
-              <dd>{{ visible(field.current) }}</dd>
+              <strong>{{ field.label }}</strong>
+              <p class="startup-summary">{{ abbreviated(field.current) }}</p>
+              <p v-if="field.current !== field.saved" class="startup-next">
+                재시동 후 · {{ abbreviated(field.saved) }}
+              </p>
+              <p v-if="field.key in changes" class="startup-next">
+                저장 전 · {{ abbreviated(draft(field)) }}
+              </p>
             </div>
-            <div>
-              <dt>재시동 후 적용값</dt>
-              <dd>{{ visible(field.saved) }}</dd>
-            </div>
-          </dl>
-          <textarea
-            v-if="field.kind === 'multiline'"
-            :id="`startup-${field.key}`"
-            :value="String(draft(field))"
-            :disabled="
-              field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
-            "
-            :maxlength="field.maximum ?? undefined"
-            rows="5"
-            required
-            @input="
-              edit(field.key, ($event.target as HTMLTextAreaElement).value)
-            "
-          />
-          <select
-            v-else-if="field.options.length"
-            :id="`startup-${field.key}`"
-            :value="String(draft(field))"
-            @change="
-              edit(field.key, ($event.target as HTMLSelectElement).value)
-            "
-          >
-            <option
-              v-for="option in field.options"
-              :key="option"
-              :value="option"
+            <button
+              type="button"
+              :aria-label="`${field.label} 수정`"
+              :aria-expanded="openField === field.key"
+              :aria-controls="`startup-editor-${field.key}`"
+              @click="openField = openField === field.key ? '' : field.key"
             >
-              {{ option }}
-            </option>
-          </select>
-          <select
-            v-else-if="field.kind === 'bool'"
-            :id="`startup-${field.key}`"
-            :value="String(draft(field))"
-            @change="
-              edit(
-                field.key,
-                ($event.target as HTMLSelectElement).value === 'true',
-              )
-            "
+              {{ openField === field.key ? "닫기" : "수정" }}
+            </button>
+          </div>
+          <div
+            v-if="openField === field.key"
+            :id="`startup-editor-${field.key}`"
+            class="startup-editor"
           >
-            <option value="true">켜기</option>
-            <option value="false">끄기</option>
-          </select>
-          <input
-            v-else-if="field.kind === 'int' || field.kind === 'number'"
-            :id="`startup-${field.key}`"
-            :value="String(draft(field))"
-            type="number"
-            required
-            :step="field.kind === 'int' ? 1 : 'any'"
-            :min="field.minimum ?? undefined"
-            :max="field.maximum ?? undefined"
-            @input="
-              edit(field.key, ($event.target as HTMLInputElement).valueAsNumber)
-            "
-          />
-          <input
-            v-else
-            :id="`startup-${field.key}`"
-            :value="String(draft(field))"
-            :disabled="
-              field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
-            "
-            :maxlength="field.maximum ?? undefined"
-            :required="field.kind === 'text'"
-            @input="edit(field.key, ($event.target as HTMLInputElement).value)"
-          />
-          <label v-if="field.key === 'allowed_guild_ids' && guilds.length">
-            서버 이름으로 추가
-            <select @change="addGuild(field, $event)">
-              <option value="">서버 선택</option>
-              <option v-for="guild in guilds" :key="guild.id" :value="guild.id">
-                {{ guild.name }}
+            <label :for="`startup-${field.key}`">{{ field.label }}</label>
+            <details v-if="field.kind === 'multiline'">
+              <summary>현재 적용된 본문 보기</summary>
+              <pre>{{ visible(field.current) }}</pre>
+            </details>
+            <textarea
+              v-if="field.kind === 'multiline'"
+              :id="`startup-${field.key}`"
+              :value="String(draft(field))"
+              :disabled="
+                field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
+              "
+              :maxlength="field.maximum ?? undefined"
+              rows="5"
+              required
+              @input="
+                edit(field.key, ($event.target as HTMLTextAreaElement).value)
+              "
+            />
+            <select
+              v-else-if="field.options.length"
+              :id="`startup-${field.key}`"
+              :value="String(draft(field))"
+              @change="
+                edit(field.key, ($event.target as HTMLSelectElement).value)
+              "
+            >
+              <option
+                v-for="option in field.options"
+                :key="option"
+                :value="option"
+              >
+                {{ option }}
               </option>
             </select>
-          </label>
-          <button
-            type="button"
-            :disabled="
-              field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
-            "
-            @click="edit(field.key, null)"
-          >
-            기본값으로
-          </button>
+            <select
+              v-else-if="field.kind === 'bool'"
+              :id="`startup-${field.key}`"
+              :value="String(draft(field))"
+              @change="
+                edit(
+                  field.key,
+                  ($event.target as HTMLSelectElement).value === 'true',
+                )
+              "
+            >
+              <option value="true">켜기</option>
+              <option value="false">끄기</option>
+            </select>
+            <input
+              v-else-if="field.kind === 'int' || field.kind === 'number'"
+              :id="`startup-${field.key}`"
+              :value="String(draft(field))"
+              type="number"
+              required
+              :step="field.kind === 'int' ? 1 : 'any'"
+              :min="field.minimum ?? undefined"
+              :max="field.maximum ?? undefined"
+              @input="
+                edit(
+                  field.key,
+                  ($event.target as HTMLInputElement).valueAsNumber,
+                )
+              "
+            />
+            <input
+              v-else
+              :id="`startup-${field.key}`"
+              :value="String(draft(field))"
+              :disabled="
+                field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
+              "
+              :maxlength="field.maximum ?? undefined"
+              :required="field.kind === 'text'"
+              @input="
+                edit(field.key, ($event.target as HTMLInputElement).value)
+              "
+            />
+            <label v-if="field.key === 'allowed_guild_ids' && guilds.length">
+              서버 이름으로 추가
+              <select @change="addGuild(field, $event)">
+                <option value="">서버 선택</option>
+                <option
+                  v-for="guild in guilds"
+                  :key="guild.id"
+                  :value="guild.id"
+                >
+                  {{ guild.name }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="button"
+              :disabled="
+                field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
+              "
+              @click="edit(field.key, null)"
+            >
+              기본값으로
+            </button>
+          </div>
         </article>
       </fieldset>
       <fieldset
-        v-if="snapshot.credentials.length"
+        v-if="shownCredentials.length"
         :disabled="busy || working"
         class="startup-group"
       >
@@ -453,7 +563,7 @@ onUnmounted(() => {
           배포 관리자가 새 키를 등록할 수 있어요. 저장된 키는 표시하지 않아요.
         </p>
         <article
-          v-for="item in snapshot.credentials"
+          v-for="item in shownCredentials"
           :key="item.provider"
           class="startup-field"
         >
@@ -514,45 +624,81 @@ onUnmounted(() => {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 0.5rem;
-  background: var(--panel-bg, #18212b);
+  padding: 0.65rem;
+  border: 1px solid var(--ops-border, var(--line));
+  border-radius: 0.45rem;
+  background: #202b38;
+}
+.startup-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+}
+.startup-tools label {
+  flex: 1 1 12rem;
 }
 .startup-group {
   min-width: 0;
-  border: 1px solid currentColor;
-  padding: 1rem;
+  margin: 0;
+  border: 1px solid var(--ops-border, var(--line));
+  border-radius: 0.45rem;
+  padding: 0 0.75rem;
+}
+.startup-group legend {
+  padding: 0 0.35rem;
+  font-weight: 600;
 }
 .startup-field {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.6rem;
   padding: 0.75rem 0;
   min-width: 0;
 }
 .startup-field + .startup-field {
-  border-top: 1px solid currentColor;
+  border-top: 1px solid var(--ops-border, var(--line));
 }
-.startup-field > label {
-  font-weight: 600;
+.startup-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+.startup-summary,
+.startup-next {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.startup-summary {
+  color: var(--ops-muted, var(--muted));
+}
+.startup-next {
+  color: var(--ops-blue, var(--accent));
+}
+.startup-rule-preview {
+  padding: 0.75rem 0;
+}
+.startup-editor {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: 0.35rem;
+  background: #111a24;
+}
+.startup-editor pre {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .startup-field input,
 .startup-field textarea,
 .startup-field select {
   width: 100%;
 }
-.startup-field button {
+.startup-field button,
+.startup-editor button {
   justify-self: start;
-}
-.startup-values {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 0.75rem;
-  margin: 0;
-}
-.startup-values dd {
-  margin: 0;
-  max-height: 8rem;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 </style>

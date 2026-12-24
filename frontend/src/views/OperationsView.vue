@@ -189,33 +189,46 @@ function activityLabel(event: string | null) {
 <template>
   <div class="operations" :inert="paletteOpen">
     <header class="operations-header">
-      <RouterLink class="operations-brand" to="/">Rio 운영 콘솔</RouterLink>
-      <nav aria-label="주 메뉴">
-        <RouterLink to="/">개요</RouterLink>
-        <RouterLink to="/investigate">조사</RouterLink>
-        <RouterLink to="/settings">설정</RouterLink>
-      </nav>
-      <div class="operations-account">
-        <button
-          ref="paletteTrigger"
-          type="button"
-          aria-label="명령 팔레트 열기"
-          @click="paletteOpen = true"
-        >
-          명령 검색
-        </button>
-        <a v-if="oauthEnabled && !authActor" href="/auth/discord/login">
-          Discord 로그인
-        </a>
-        <template v-else-if="authActor">
-          <span>{{ authActor.role === "admin" ? "관리자" : "열람자" }}</span>
-          <button type="button" @click="logout">로그아웃</button>
-        </template>
+      <div class="operations-header-inner">
+        <RouterLink class="operations-brand" to="/">
+          <i class="operations-brand-mark" aria-hidden="true"></i>
+          Rio 운영 콘솔
+        </RouterLink>
+        <nav aria-label="주 메뉴">
+          <RouterLink to="/">개요</RouterLink>
+          <RouterLink to="/investigate">조사</RouterLink>
+          <RouterLink to="/settings">설정</RouterLink>
+        </nav>
+        <div class="operations-account">
+          <button
+            ref="paletteTrigger"
+            type="button"
+            aria-label="명령 팔레트 열기"
+            @click="paletteOpen = true"
+          >
+            명령 검색
+          </button>
+          <a v-if="oauthEnabled && !authActor" href="/auth/discord/login">
+            Discord 로그인
+          </a>
+          <template v-else-if="authActor">
+            <span class="operations-role">{{
+              authActor.role === "admin" ? "관리자" : "열람자"
+            }}</span>
+            <button type="button" @click="logout">로그아웃</button>
+          </template>
+        </div>
       </div>
     </header>
 
-    <main v-if="route.name === 'ops-overview'" class="operations-main">
-      <section class="operations-section" aria-labelledby="ops-status">
+    <main
+      v-if="route.name === 'ops-overview'"
+      class="operations-main operations-overview"
+    >
+      <section
+        class="operations-section operations-status-card"
+        aria-labelledby="ops-status"
+      >
         <div class="operations-section-header">
           <h1 id="ops-status">봇 상태</h1>
           <p>
@@ -292,7 +305,7 @@ function activityLabel(event: string | null) {
       </section>
 
       <div class="operations-columns">
-        <div>
+        <div class="operations-column">
           <section class="operations-section" aria-labelledby="ops-failures">
             <div class="operations-section-header">
               <h2 id="ops-failures">최근 실패</h2>
@@ -357,7 +370,7 @@ function activityLabel(event: string | null) {
           </section>
         </div>
 
-        <div>
+        <div class="operations-column">
           <section class="operations-section" aria-labelledby="ops-deployments">
             <div class="operations-section-header">
               <h2 id="ops-deployments">배포 상태</h2>
@@ -397,7 +410,12 @@ function activityLabel(event: string | null) {
                       "
                     />
                   </td>
-                  <td>{{ item.running_revision?.slice(0, 12) ?? "미수집" }}</td>
+                  <td>
+                    <code v-if="item.running_revision">{{
+                      item.running_revision.slice(0, 12)
+                    }}</code
+                    ><span v-else>미수집</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -413,7 +431,7 @@ function activityLabel(event: string | null) {
           <section class="operations-section" aria-labelledby="ops-usage">
             <div class="operations-section-header">
               <h2 id="ops-usage">사용량</h2>
-              <p>최근 24시간</p>
+              <span class="operations-period">최근 24시간</span>
             </div>
             <p
               v-if="usageError || usage?.source_status === 'UNAVAILABLE'"

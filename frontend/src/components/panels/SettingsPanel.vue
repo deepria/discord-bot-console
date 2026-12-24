@@ -5,7 +5,9 @@ import { api } from "../../services/api";
 import type { SettingsGuild } from "../../types/api";
 import { useOperationsStore } from "../../stores/operations";
 import { formatKst } from "../../utils/format";
+import { policyHelp, runtimeHelp } from "../../domain/settingsHelp";
 import ConfirmDialog from "../common/ConfirmDialog.vue";
+import SettingHelp from "../common/SettingHelp.vue";
 import ConsoleContentPanel from "./ConsoleContentPanel.vue";
 import PresencePanel from "./PresencePanel.vue";
 import StartupSettingsPanel from "./StartupSettingsPanel.vue";
@@ -464,8 +466,12 @@ onMounted(() => {
             <template v-for="group in groupedSettings" :key="group.name">
               <h4>{{ group.name }}</h4>
               <article v-for="setting in group.rows" :key="setting.key">
-                <div>
+                <div class="setting-label">
                   <strong>{{ labels[setting.key] ?? setting.env_name }}</strong>
+                  <SettingHelp
+                    :label="labels[setting.key] ?? setting.env_name"
+                    :text="runtimeHelp[setting.key]"
+                  />
                 </div>
                 <output>{{ settingValue(setting) }}</output>
                 <span :class="`source-${setting.source}`">
@@ -664,7 +670,10 @@ onMounted(() => {
               :key="key"
               class="policy-row"
             >
-              <strong>{{ label }}</strong>
+              <div class="setting-label">
+                <strong>{{ label }}</strong>
+                <SettingHelp :label="label" :text="policyHelp[key]" />
+              </div>
               <span
                 >{{
                   policyValues[displayedPolicy[`${key}_effective`]] ??

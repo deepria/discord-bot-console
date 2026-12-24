@@ -478,16 +478,16 @@
   font: inherit;
 }
 
-.settings-panel .settings-body button {
+.settings-panel .settings-body button:not(.setting-help) {
   min-height: 2.5rem;
   font: 600 0.85rem/1.3 var(--font-ui);
 }
 
-.settings-panel .settings-body button:not(:disabled):hover {
+.settings-panel .settings-body button:not(:disabled, .setting-help):hover {
   border-color: var(--accent);
 }
 
-.settings-panel .settings-body button:not([aria-pressed]) {
+.settings-panel .settings-body button:not([aria-pressed], .setting-help) {
   border: 1px solid var(--line-strong);
   border-radius: 0.35rem;
   padding-inline: 0.65rem;

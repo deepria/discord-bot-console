@@ -625,9 +625,9 @@ onUnmounted(() => {
   top: 0;
   z-index: 1;
   padding: 0.65rem;
-  border: 1px solid var(--ops-border, var(--line));
+  border: 1px solid var(--line);
   border-radius: 0.45rem;
-  background: #202b38;
+  background: var(--surface-raised);
 }
 .startup-tools {
   display: flex;
@@ -641,7 +641,7 @@ onUnmounted(() => {
 .startup-group {
   min-width: 0;
   margin: 0;
-  border: 1px solid var(--ops-border, var(--line));
+  border: 1px solid var(--line);
   border-radius: 0.45rem;
   padding: 0 0.75rem;
 }
@@ -656,7 +656,7 @@ onUnmounted(() => {
   min-width: 0;
 }
 .startup-field + .startup-field {
-  border-top: 1px solid var(--ops-border, var(--line));
+  border-top: 1px solid var(--line);
 }
 .startup-row {
   display: grid;
@@ -671,10 +671,10 @@ onUnmounted(() => {
   font-size: 0.875rem;
 }
 .startup-summary {
-  color: var(--ops-muted, var(--muted));
+  color: var(--muted);
 }
 .startup-next {
-  color: var(--ops-blue, var(--accent));
+  color: var(--accent);
 }
 .startup-rule-preview {
   padding: 0.75rem 0;
@@ -684,7 +684,7 @@ onUnmounted(() => {
   gap: 0.6rem;
   padding: 0.75rem;
   border-radius: 0.35rem;
-  background: #111a24;
+  background: var(--surface-strong);
 }
 .startup-editor pre {
   max-height: 12rem;

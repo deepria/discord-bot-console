@@ -324,3 +324,62 @@ test("saves a startup revision and waits for Discord readiness after restart", a
   await expect(page.getByText("새 호칭", { exact: true })).toBeVisible();
   await expect(page.getByText(/재시동 후 ·/)).toBeHidden();
 });
+
+test("the shell and long investigation content fit narrow and tablet viewports", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "chromium",
+    "Explicit widths cover the responsive breakpoints.",
+  );
+  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: { oauth_enabled: true, actor: { id: "123", role: "admin" } },
+    }),
+  );
+  await page.route("**/api/logs?**", (route) =>
+    route.fulfill({
+      json: { logs: [`long-operation-${"x".repeat(220)}`] },
+    }),
+  );
+  await page.route("**/api/logs/stream", (route) =>
+    route.fulfill({
+      body: "",
+      contentType: "text/event-stream",
+    }),
+  );
+
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "봇 상태" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "주 메뉴" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+
+    await page.goto("/investigate?view=logs");
+    const terminal = page.locator(".log-terminal");
+    await expect(terminal).toContainText("long-operation-");
+    expect(
+      await terminal.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(
+      await terminal.evaluate((element) => element.clientWidth),
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+
+    await page.goto("/settings");
+    await expect(
+      page.getByRole("navigation", { name: "리오 설정 메뉴" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+});

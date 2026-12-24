@@ -13,6 +13,8 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -58,6 +60,38 @@ class RuntimeSettingWrite(BaseModel):
 class PolicySettingWrite(BaseModel):
     value: str
     request_id: str
+
+
+class StartupSettingsWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected: uuid.UUID | None = None
+    changes: dict[str, str | bool | int | float | None] = Field(max_length=60)
+    credentials: dict[Literal["openai", "gemini", "openrouter"], str | None] = Field(default_factory=dict)
+    discard: bool = False
+
+
+class ConsoleContentWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["instruction", "world_fact", "interpretation"]
+    action: Literal["add", "edit", "toggle"]
+    identifier: str = Field(max_length=64)
+    content: str = Field(default="", max_length=1800)
+    keywords: str = Field(default="", max_length=1220)
+    subjects: str = Field(default="", max_length=1220)
+    awareness: str = Field(default="unknown", max_length=30)
+    timeline: str = Field(default="", max_length=120)
+    enabled: bool = True
+
+
+class StartupPreview(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    changes: dict[str, str | bool | None] = Field(max_length=10)
+
+
+class StartupSettingsApply(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: uuid.UUID
+    request_id: uuid.UUID
 
 
 class PresenceWrite(BaseModel):
@@ -211,11 +245,14 @@ async def agent_post(path: str, payload: dict | None = None):
     return response.json()
 
 
-async def agent_write(method: str, path: str, payload: dict | None):
+async def agent_write(
+    method: str, path: str, payload: dict | None, *, actor_id: str | None = None
+):
     subject = "Bot Presence" if path.startswith("/bot/presence") else "Runtime settings"
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            response = await client.request(method, f"{AGENT_URL}{path}", headers=HEADERS, json=payload)
+            headers = {**HEADERS, "X-Rio-Actor-Id": actor_id} if actor_id else HEADERS
+            response = await client.request(method, f"{AGENT_URL}{path}", headers=headers, json=payload)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"{subject} agent is unavailable") from exc
     if response.is_success:
@@ -504,6 +541,61 @@ async def runtime_events(lines: int = 50):
 async def deployments():
     agent = await agent_get("/deployments")
     return {"console": local_deployment_status(), **agent}
+
+
+@app.exception_handler(RequestValidationError)
+async def hide_settings_request_body(request: Request, error: RequestValidationError):
+    if request.url.path == "/api/settings/startup":
+        return JSONResponse({"detail": "재시동 설정 입력값을 확인해 주세요."}, status_code=422)
+    return await request_validation_exception_handler(request, error)
+
+
+@app.get("/api/settings/content/{kind}")
+async def console_content(kind: Literal["instruction", "world_fact", "interpretation"], request: Request):
+    actor = require_admin(request)
+    return await agent_write("GET", f"/settings/content/{kind}", None, actor_id=actor["id"])
+
+
+@app.put("/api/settings/content")
+async def edit_console_content(write: ConsoleContentWrite, request: Request):
+    actor = require_admin(request)
+    return await agent_write("PUT", "/settings/content", {
+        **write.model_dump(), "actor_id": actor["id"],
+    })
+
+
+@app.get("/api/settings/catalog")
+async def settings_catalog(request: Request):
+    actor = require_admin(request)
+    return await agent_write("GET", "/settings/catalog", None, actor_id=actor["id"])
+
+
+@app.post("/api/settings/startup/preview")
+async def preview_startup_settings(write: StartupPreview, request: Request):
+    actor = require_admin(request)
+    return await agent_write("POST", "/settings/startup/preview", {**write.model_dump(), "actor_id": actor["id"]})
+
+
+@app.get("/api/settings/startup")
+async def startup_settings(request: Request):
+    actor = require_admin(request)
+    return await agent_write("GET", "/settings/startup", None, actor_id=actor["id"])
+
+
+@app.put("/api/settings/startup")
+async def save_startup_settings(write: StartupSettingsWrite, request: Request):
+    actor = require_admin(request)
+    return await agent_write("PUT", "/settings/startup", {
+        **write.model_dump(mode="json"), "actor_id": actor["id"],
+    })
+
+
+@app.post("/api/settings/startup/apply", status_code=202)
+async def activate_startup_settings(write: StartupSettingsApply, request: Request):
+    actor = require_admin(request)
+    return await agent_write("POST", "/settings/startup/apply", {
+        **write.model_dump(mode="json"), "actor_id": actor["id"],
+    })
 
 
 @app.get("/api/settings/runtime")

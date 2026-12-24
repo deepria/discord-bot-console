@@ -10,6 +10,11 @@ import type {
   RuntimeConfigAuditEvent,
   RuntimeConfigAuditResponse,
   RuntimeSetting,
+  ContentKind,
+  ConsoleContent,
+  StartupSettings,
+  SettingsGuild,
+  StartupValue,
   RuntimeSettingKind,
   RuntimeSettingsResponse,
   RuntimeSettingWriteResult,
@@ -411,6 +416,56 @@ function parseOperations(value: unknown): {
   return { operations: operations as PersistentOperationRecord[] };
 }
 
+function isStartupValue(value: unknown): value is StartupValue {
+  return ["string", "number", "boolean"].includes(typeof value);
+}
+
+function parseStartupSettings(value: unknown): StartupSettings {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.credentials) ||
+    typeof value.applied_revision !== "string" ||
+    !(
+      value.saved_revision === null || typeof value.saved_revision === "string"
+    ) ||
+    !Array.isArray(value.groups) ||
+    !value.groups.every(
+      (group: unknown) =>
+        isRecord(group) &&
+        typeof group.name === "string" &&
+        Array.isArray(group.fields) &&
+        group.fields.every(
+          (field: unknown) =>
+            isRecord(field) &&
+            typeof field.key === "string" &&
+            typeof field.label === "string" &&
+            typeof field.kind === "string" &&
+            Array.isArray(field.options) &&
+            field.options.every(
+              (option: unknown) => typeof option === "string",
+            ) &&
+            [field.current, field.saved, field.default].every(isStartupValue),
+        ),
+    ) ||
+    !(
+      value.operation === null ||
+      (isRecord(value.operation) &&
+        typeof value.operation.request_id === "string" &&
+        typeof value.operation.revision === "string" &&
+        typeof value.operation.state === "string" &&
+        [
+          "applying",
+          "applied",
+          "recovering",
+          "recovered",
+          "recovery_failed",
+        ].includes(value.operation.state))
+    )
+  )
+    throw new ApiError("재시동 설정 응답을 확인할 수 없습니다.");
+  return value as unknown as StartupSettings;
+}
+
 function parseRuntimeSettingValue(
   kind: RuntimeSettingKind,
   value: unknown,
@@ -450,7 +505,15 @@ function parseRuntimeSetting(value: unknown): RuntimeSetting | null {
   const source = nullableString(value.source);
   if (
     !kind ||
-    !["bool", "int", "prefixes", "string", "channel_ids"].includes(kind) ||
+    ![
+      "bool",
+      "int",
+      "prefixes",
+      "string",
+      "channel_ids",
+      "number",
+      "context_policy",
+    ].includes(kind) ||
     (source !== "db" && source !== "startup") ||
     typeof value.key !== "string" ||
     typeof value.env_name !== "string" ||
@@ -1046,6 +1109,82 @@ export const api = {
   },
   async getOperations(): Promise<{ operations: PersistentOperationRecord[] }> {
     return parseOperations(await requestJson("/api/operations?limit=50"));
+  },
+  async getConsoleContent(
+    kind: ContentKind,
+  ): Promise<{ items: ConsoleContent[]; awareness: string[] }> {
+    const value = await requestJson(`/api/settings/content/${kind}`);
+    if (
+      !isRecord(value) ||
+      !Array.isArray(value.items) ||
+      !Array.isArray(value.awareness)
+    ) {
+      throw new ApiError("지침과 지식을 읽을 수 없습니다.");
+    }
+    return { items: value.items, awareness: value.awareness };
+  },
+  async writeConsoleContent(
+    payload: Record<string, string | boolean>,
+  ): Promise<void> {
+    await requestJson("/api/settings/content", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+  async getSettingsCatalog(): Promise<SettingsGuild[]> {
+    const value = await requestJson("/api/settings/catalog");
+    if (!isRecord(value) || !Array.isArray(value.guilds)) {
+      throw new ApiError("서버와 채널 목록을 불러오지 못했습니다.");
+    }
+    return value.guilds;
+  },
+  async previewStartupSettings(
+    text: string,
+    changes: Record<string, StartupValue | null>,
+  ) {
+    const value = await requestJson("/api/settings/startup/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, changes }),
+    });
+    if (
+      !isRecord(value) ||
+      typeof value.route !== "string" ||
+      typeof value.search !== "string"
+    ) {
+      throw new ApiError("검색 조건 확인 결과를 읽을 수 없습니다.");
+    }
+    return { route: value.route, search: value.search };
+  },
+  async getStartupSettings(): Promise<StartupSettings> {
+    return parseStartupSettings(await requestJson("/api/settings/startup"));
+  },
+  async saveStartupSettings(
+    expected: string | null,
+    changes: Record<string, StartupValue | null>,
+    credentials: Record<string, string | null> = {},
+    discard = false,
+  ): Promise<StartupSettings> {
+    return parseStartupSettings(
+      await requestJson("/api/settings/startup", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected, changes, credentials, discard }),
+      }),
+    );
+  },
+  async applyStartupSettings(
+    revision: string,
+    requestId: string,
+  ): Promise<StartupSettings> {
+    return parseStartupSettings(
+      await requestJson("/api/settings/startup/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision, request_id: requestId }),
+      }),
+    );
   },
   async getRuntimeSettings(): Promise<RuntimeSettingsResponse> {
     return parseRuntimeSettings(await requestJson("/api/settings/runtime"));

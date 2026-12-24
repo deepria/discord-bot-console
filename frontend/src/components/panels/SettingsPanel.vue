@@ -632,7 +632,7 @@ onMounted(() => {
             정책을 읽지 못했습니다. {{ policySettingsError }}
           </p>
           <div v-else class="policy-list" aria-label="범위별 기억·기록 정책">
-            <label
+            <label class="form-field"
               >설정 범위
               <select v-model="selectedScope" @change="editingPolicy = null">
                 <option
@@ -647,7 +647,7 @@ onMounted(() => {
             <details v-if="canManagePresence">
               <summary>범위 ID로 열기</summary>
               <form class="settings-editor" @submit.prevent="selectScopeById">
-                <label
+                <label class="form-field"
                   >범위 ID
                   <input
                     v-model="scopeInput"
@@ -726,7 +726,7 @@ onMounted(() => {
         </section>
         <section
           v-if="section === 'history'"
-          class="settings-section operations-history"
+          class="settings-section operations-history stack"
           aria-labelledby="runtime-audit-title"
         >
           <h3 id="runtime-audit-title">설정 변경 이력</h3>

@@ -119,12 +119,19 @@ test("opens a failed turn, restores the Trace list, and remembers safe URL filte
     });
   });
   await page.route("**/api/traces/lookup-turn", (route) =>
-    route.fulfill({ json: { traces: [failure] } }),
+    route.fulfill({ json: { trace: [failure] } }),
   );
 
   await page.goto("/");
   await page.getByRole("link", { name: /Trace 열기/ }).click();
   await expect(page.getByRole("heading", { name: "Trace 상세" })).toBeVisible();
+  const detail = page.getByRole("region", { name: "선택한 turn 상세" });
+  const header = await detail.locator("header").boundingBox();
+  const code = await detail.locator(":scope > code").boundingBox();
+  expect(code!.y - (header!.y + header!.height)).toBeGreaterThanOrEqual(12);
+  await expect(detail.getByText("TimeoutError", { exact: true })).toBeVisible();
+  const list = await detail.getByRole("list").boundingBox();
+  expect(list!.y - (code!.y + code!.height)).toBeGreaterThanOrEqual(12);
   await expect(page).toHaveURL(/turn=lookup-turn/);
   await page.getByRole("button", { name: "Trace 닫기" }).click();
   await expect(page.getByRole("heading", { name: "Trace 상세" })).toBeHidden();

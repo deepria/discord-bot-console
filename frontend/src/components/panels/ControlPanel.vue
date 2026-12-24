@@ -16,7 +16,7 @@ const { operationsHistory, persistentOperations, persistentOperationsError } =
     <BotControlActions :can-manage="canManage" />
     <OperationsHistory :records="operationsHistory" />
     <section
-      class="operations-history"
+      class="operations-history stack"
       aria-labelledby="persistent-operations-title"
     >
       <h3 id="persistent-operations-title">PERSISTENT OPERATION AUDIT</h3>

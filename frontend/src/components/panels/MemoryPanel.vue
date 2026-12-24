@@ -245,7 +245,7 @@ onMounted(() => void store.refreshMemory());
       {{ memoryError ?? "Memory source is unavailable." }}
     </p>
     <ol v-else-if="memory?.memory.length" class="trace-list">
-      <li v-for="item in memory.memory" :key="item.id">
+      <li v-for="item in memory.memory" :key="item.id" class="stack">
         <header>
           <strong
             >{{ MEMORY_KIND_LABELS[item.kind] ?? item.kind }} · 후보 #{{

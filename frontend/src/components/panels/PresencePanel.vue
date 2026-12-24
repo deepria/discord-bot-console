@@ -83,7 +83,7 @@ watch(presencePending, (pending, wasPending) => {
 
 <template>
   <section
-    class="operations-history presence-panel"
+    class="operations-history presence-panel stack"
     aria-labelledby="presence-title"
   >
     <h3 id="presence-title">Discord 상태 표시</h3>

@@ -96,6 +96,7 @@ function percent(value: number): string {
       <li
         v-for="(group, index) in usage.groups"
         :key="`${group.provider ?? group.model}-${index}`"
+        class="stack"
       >
         <header>
           <strong>{{ group.provider ?? group.model ?? "UNKNOWN" }}</strong

@@ -6,7 +6,7 @@ defineProps<{ records: OperationRecord[] }>();
 </script>
 
 <template>
-  <section class="operations-history" aria-label="현재 세션 명령 이력">
+  <section class="operations-history stack" aria-label="현재 세션 명령 이력">
     <span class="panel-kicker">SESSION OPERATIONS HISTORY</span>
     <p v-if="!records.length">이 세션에서 실행한 명령이 없습니다.</p>
     <ol v-else>

@@ -195,6 +195,7 @@ async function inspect(turnId: string | undefined): Promise<void> {
         <li
           v-for="(trace, index) in rows"
           :key="`${trace.turn_id}-${trace.event}-${trace.at}-${index}`"
+          class="stack"
         >
           <header>
             <button
@@ -272,7 +273,7 @@ async function inspect(turnId: string | undefined): Promise<void> {
     <section
       v-if="selectedTurnId"
       ref="detailRegion"
-      class="trace-detail"
+      class="trace-detail stack"
       aria-label="선택한 turn 상세"
       tabindex="-1"
       @keydown.esc.stop="workspace && closeTrace()"

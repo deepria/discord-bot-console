@@ -66,8 +66,8 @@ onMounted(() => void request());
     aria-labelledby="console-content-title"
   >
     <h3 id="console-content-title">동적 지침과 운영 지식</h3>
-    <div class="settings-actions">
-      <label
+    <div class="settings-actions content-toolbar">
+      <label class="form-field"
         >종류
         <select v-model="kind" :disabled="busy" @change="selectKind">
           <option value="instruction">동적 지침</option>
@@ -75,7 +75,9 @@ onMounted(() => void request());
           <option value="interpretation">세계관 해석</option>
         </select>
       </label>
-      <label>항목 검색 <input v-model="search" type="search" /></label>
+      <label class="form-field"
+        >항목 검색 <input v-model="search" type="search"
+      /></label>
       <button type="button" :disabled="busy" @click="editor = newItem()">
         항목 추가
       </button>
@@ -84,10 +86,10 @@ onMounted(() => void request());
     <p v-if="busy" role="status">처리 중이에요.</p>
     <form
       v-if="editor"
-      class="settings-editor stack"
+      class="settings-editor"
       @submit.prevent="request(editor)"
     >
-      <label
+      <label class="form-field"
         >항목 ID
         <input
           v-model="editor.identifier"
@@ -95,7 +97,7 @@ onMounted(() => void request());
           maxlength="64"
           :readonly="editor.action === 'edit'"
       /></label>
-      <label
+      <label class="form-field"
         >본문
         <textarea
           v-model="editor.content"
@@ -105,13 +107,13 @@ onMounted(() => void request());
         />
       </label>
       <template v-if="kind !== 'instruction'">
-        <label
+        <label class="form-field"
           >키워드 (쉼표로 구분) <input v-model="editor.keywords" required
         /></label>
-        <label
+        <label class="form-field"
           >대상 (쉼표로 구분) <input v-model="editor.subjects" required
         /></label>
-        <label
+        <label class="form-field"
           >리오의 인지 범위
           <select v-model="editor.awareness">
             <option v-for="level in levels" :key="level" :value="level">
@@ -119,7 +121,9 @@ onMounted(() => void request());
             </option>
           </select>
         </label>
-        <label>시점 <input v-model="editor.timeline" maxlength="120" /></label>
+        <label class="form-field"
+          >시점 <input v-model="editor.timeline" maxlength="120"
+        /></label>
       </template>
       <div>
         <button type="submit" :disabled="busy">저장</button>
@@ -127,29 +131,37 @@ onMounted(() => void request());
       </div>
     </form>
     <p v-if="!busy && !error && !filtered.length">표시할 항목이 없어요.</p>
-    <ul v-else class="stack">
+    <ul v-else class="content-list stack">
       <li v-for="row in filtered" :key="row.id">
         <details>
           <summary>
             {{ row.id }} · {{ row.enabled ? "사용 중" : "꺼짐" }}
           </summary>
-          <p>{{ row.text ?? row.content }}</p>
-          <button type="button" :disabled="busy" @click="editor = newItem(row)">
-            편집
-          </button>
-          <button
-            type="button"
-            :disabled="busy"
-            @click="
-              request({
-                ...newItem(row),
-                action: 'toggle',
-                enabled: !row.enabled,
-              })
-            "
-          >
-            {{ row.enabled ? "끄기" : "켜기" }}
-          </button>
+          <div class="stack content-entry">
+            <p>{{ row.text ?? row.content }}</p>
+            <div class="settings-actions">
+              <button
+                type="button"
+                :disabled="busy"
+                @click="editor = newItem(row)"
+              >
+                편집
+              </button>
+              <button
+                type="button"
+                :disabled="busy"
+                @click="
+                  request({
+                    ...newItem(row),
+                    action: 'toggle',
+                    enabled: !row.enabled,
+                  })
+                "
+              >
+                {{ row.enabled ? "끄기" : "켜기" }}
+              </button>
+            </div>
+          </div>
         </details>
       </li>
     </ul>

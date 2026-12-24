@@ -369,6 +369,10 @@
   position: sticky;
   top: 1rem;
 }
+.trace-detail header h3 {
+  margin: 0;
+}
+
 .trace-detail header {
   display: flex;
   gap: 0.6rem;
@@ -527,8 +531,36 @@
   grid-row: 1 / span 2;
 }
 
-.settings-panel .settings-actions {
-  flex-wrap: wrap;
+.settings-panel .content-toolbar {
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.settings-panel .content-toolbar .form-field {
+  flex: 1 1 10rem;
+}
+
+.settings-panel .content-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-panel .content-list > li {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.settings-panel .content-list summary {
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.settings-panel .content-entry {
+  --stack-gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  overflow-wrap: anywhere;
 }
 
 .settings-panel .row-editor {

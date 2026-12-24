@@ -137,13 +137,11 @@ test("shows an agent-backed read-only runtime settings snapshot", async ({
   await page.goto("/");
 
   await page.getByRole("link", { name: "설정", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "RUNTIME SETTINGS" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "리오 설정" })).toBeVisible();
   await expect(
     page.getByText("CHAT_WEB_SEARCH", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("DB OVERRIDE", { exact: true })).toBeVisible();
+  await expect(page.getByText("저장한 값", { exact: true })).toBeVisible();
 });
 
 test("requires confirmation before stopping the bot", async ({ page }) => {
@@ -776,7 +774,7 @@ test("confirmation returns focus to the panel while its source is disabled", asy
   await page.goto("/");
   await page.getByRole("link", { name: "설정", exact: true }).click();
   const settings = page.getByRole("complementary", {
-    name: "RUNTIME SETTINGS",
+    name: "리오 설정",
     exact: true,
   });
   await settings.getByRole("button", { name: "Apply", exact: true }).focus();

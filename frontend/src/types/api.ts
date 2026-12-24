@@ -218,8 +218,61 @@ export interface DeploymentsResponse {
 }
 
 export type RuntimeSettingKind =
-  "bool" | "int" | "prefixes" | "string" | "channel_ids";
+  | "bool"
+  | "int"
+  | "prefixes"
+  | "string"
+  | "channel_ids"
+  | "number"
+  | "context_policy";
 export type RuntimeSettingSource = "db" | "startup";
+
+export interface SettingsGuild {
+  id: string;
+  name: string;
+  channels: { id: string; name: string }[];
+}
+export type StartupValue = string | number | boolean;
+export interface StartupField {
+  key: string;
+  label: string;
+  kind: string;
+  minimum: number | null;
+  maximum: number | null;
+  options: string[];
+  default: StartupValue;
+  current: StartupValue;
+  saved: StartupValue;
+}
+export type ContentKind = "instruction" | "world_fact" | "interpretation";
+export interface ConsoleContent {
+  id: string;
+  text?: string;
+  content?: string;
+  keywords?: string[];
+  subjects?: string[];
+  awareness?: string;
+  timeline?: string;
+  enabled: boolean;
+}
+export interface StartupSettings {
+  can_manage_sensitive?: boolean;
+  credentials: {
+    provider: string;
+    current: boolean;
+    saved: boolean;
+    changed: boolean;
+  }[];
+  applied_revision: string;
+  saved_revision: string | null;
+  operation: {
+    request_id: string;
+    revision: string;
+    state:
+      "applying" | "applied" | "recovering" | "recovered" | "recovery_failed";
+  } | null;
+  groups: { name: string; fields: StartupField[] }[];
+}
 
 export interface RuntimeSetting {
   key: string;

@@ -192,7 +192,7 @@ test("settings search keeps runtime values visible and hides editing for a viewe
     .getByRole("searchbox", { name: "설정 이름 검색" })
     .fill("always_reply");
   await expect(page.getByText("CHAT_WEB_SEARCH", { exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "EDIT" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "수정" })).toHaveCount(0);
 });
 
 test("legacy console entry resolves to Overview without requesting office assets", async ({
@@ -218,4 +218,88 @@ test("legacy console entry resolves to Overview without requesting office assets
       /wall|ceiling|floor|rio-(neutral|expression)/.test(url),
     ),
   ).toEqual([]);
+});
+
+test("saves a startup revision and waits for Discord readiness after restart", async ({
+  page,
+}) => {
+  const revision = "a".repeat(32);
+  let saved: string | null = null;
+  let current = "기존 호칭";
+  let staged = current;
+  let operation: {
+    revision: string;
+    request_id: string;
+    state: string;
+  } | null = null;
+  const snapshot = () => ({
+    applied_revision: operation?.state === "applied" ? revision : "default",
+    saved_revision: saved,
+    operation,
+    credentials: [],
+    groups: [
+      {
+        name: "캐릭터와 응답",
+        fields: [
+          {
+            key: "bare_call_text",
+            label: "이름만 불렀을 때",
+            kind: "text",
+            options: [],
+            minimum: null,
+            maximum: 500,
+            default: "기존 호칭",
+            current,
+            saved: staged,
+          },
+        ],
+      },
+    ],
+  });
+  await page.route("**/api/**", (route) => route.fulfill({ json: {} }));
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: { oauth_enabled: true, actor: { id: "123", role: "admin" } },
+    }),
+  );
+  await page.route("**/api/settings/startup", (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      expect(body.expected).toBeNull();
+      staged = body.changes.bare_call_text;
+      saved = revision;
+    } else if (operation?.state === "applying") {
+      operation.state = "applied";
+      current = staged;
+      saved = null;
+    }
+    return route.fulfill({ json: snapshot() });
+  });
+  await page.route("**/api/settings/startup/apply", (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.revision).toBe(revision);
+    operation = { revision, request_id: body.request_id, state: "applying" };
+    return route.fulfill({ status: 202, json: snapshot() });
+  });
+  await page.goto("/settings");
+  await page
+    .getByRole("button", { name: "재시동 후 적용", exact: true })
+    .click();
+  await page.getByRole("textbox", { name: "이름만 불렀을 때" }).fill("새 호칭");
+  await page
+    .getByRole("button", { name: "변경사항 저장", exact: true })
+    .click();
+  await expect(
+    page.getByText("재시동 대기 1개", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText("기존 호칭", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "지금 재시동", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "재시동", exact: true })
+    .click();
+  await expect(
+    page.getByText("Discord에 연결했고 새 설정의 적용을 확인했어요."),
+  ).toBeVisible();
+  await expect(page.getByText("새 호칭", { exact: true })).toHaveCount(2);
 });

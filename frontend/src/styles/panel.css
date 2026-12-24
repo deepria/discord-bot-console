@@ -90,12 +90,6 @@
   overflow: auto;
 }
 
-.panel-content.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
 .unified-status-content {
   display: flex;
   flex-direction: column;

@@ -297,6 +297,18 @@ test("saves a startup revision and waits for Discord readiness after restart", a
   await page
     .getByRole("button", { name: "재시동 후 적용", exact: true })
     .click();
+  const search = page.getByRole("searchbox", { name: "재시동 설정 검색" });
+  const categories = page.getByRole("navigation", { name: "재시동 설정 분류" });
+  const group = page.getByRole("group", { name: "캐릭터와 응답" });
+  await expect(group).toBeVisible();
+  for (const [upper, lower] of [
+    [search, categories],
+    [categories, group],
+  ]) {
+    const above = await upper.boundingBox();
+    const below = await lower.boundingBox();
+    expect(below!.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(12);
+  }
   const field = page.getByRole("textbox", { name: "이름만 불렀을 때" });
   await expect(field).toBeHidden();
   await page.getByRole("button", { name: "이름만 불렀을 때 수정" }).click();

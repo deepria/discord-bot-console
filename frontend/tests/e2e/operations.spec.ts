@@ -119,12 +119,19 @@ test("opens a failed turn, restores the Trace list, and remembers safe URL filte
     });
   });
   await page.route("**/api/traces/lookup-turn", (route) =>
-    route.fulfill({ json: { traces: [failure] } }),
+    route.fulfill({ json: { trace: [failure] } }),
   );
 
   await page.goto("/");
   await page.getByRole("link", { name: /Trace 열기/ }).click();
   await expect(page.getByRole("heading", { name: "Trace 상세" })).toBeVisible();
+  const detail = page.getByRole("region", { name: "선택한 turn 상세" });
+  const header = await detail.locator("header").boundingBox();
+  const code = await detail.locator(":scope > code").boundingBox();
+  expect(code!.y - (header!.y + header!.height)).toBeGreaterThanOrEqual(12);
+  await expect(detail.getByText("TimeoutError", { exact: true })).toBeVisible();
+  const list = await detail.getByRole("list").boundingBox();
+  expect(list!.y - (code!.y + code!.height)).toBeGreaterThanOrEqual(12);
   await expect(page).toHaveURL(/turn=lookup-turn/);
   await page.getByRole("button", { name: "Trace 닫기" }).click();
   await expect(page.getByRole("heading", { name: "Trace 상세" })).toBeHidden();
@@ -297,6 +304,18 @@ test("saves a startup revision and waits for Discord readiness after restart", a
   await page
     .getByRole("button", { name: "재시동 후 적용", exact: true })
     .click();
+  const search = page.getByRole("searchbox", { name: "재시동 설정 검색" });
+  const categories = page.getByRole("navigation", { name: "재시동 설정 분류" });
+  const group = page.getByRole("group", { name: "캐릭터와 응답" });
+  await expect(group).toBeVisible();
+  for (const [upper, lower] of [
+    [search, categories],
+    [categories, group],
+  ]) {
+    const above = await upper.boundingBox();
+    const below = await lower.boundingBox();
+    expect(below!.y - (above!.y + above!.height)).toBeGreaterThanOrEqual(12);
+  }
   const field = page.getByRole("textbox", { name: "이름만 불렀을 때" });
   await expect(field).toBeHidden();
   await page.getByRole("button", { name: "이름만 불렀을 때 수정" }).click();

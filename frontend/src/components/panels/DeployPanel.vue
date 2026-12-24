@@ -23,7 +23,7 @@ function statusLabel(status: DeploymentRecord["status"]): string {
 <template>
   <div class="panel-content deployment-list">
     <p v-if="deploymentsError" class="inline-alert">{{ deploymentsError }}</p>
-    <article v-for="item in items" :key="item.deployment_id">
+    <article v-for="item in items" :key="item.deployment_id" class="stack">
       <header>
         <strong>{{ String(item.component ?? "unknown").toUpperCase() }}</strong>
         <code>{{ item.running_revision ?? "UNVERIFIED REVISION" }}</code>

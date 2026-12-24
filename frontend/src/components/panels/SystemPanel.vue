@@ -43,7 +43,7 @@ function runtimeSeverity(): "normal" | "attention" {
 </script>
 
 <template>
-  <div class="panel-content unified-status-content">
+  <div class="panel-content stack">
     <p v-if="statusError" class="inline-alert">{{ statusError }}</p>
     <p v-if="presence?.last_sent" class="panel-footnote">
       DISCORD PRESENCE / {{ STATUS_LABELS[presence.last_sent.status] }} /
@@ -73,7 +73,7 @@ function runtimeSeverity(): "normal" | "attention" {
       />
       <p>LAST VERIFIED / {{ formatKst(lastStatusAt) }}</p>
     </section>
-    <section class="unified-status-card" aria-label="상태 조회 및 복구">
+    <section class="unified-status-card stack" aria-label="상태 조회 및 복구">
       <header>
         <span>STATUS / RECOVERY</span>
         <button
@@ -101,7 +101,7 @@ function runtimeSeverity(): "normal" | "attention" {
       <BotControlActions :can-manage="canManage" :actions="['restart']" />
     </section>
     <section class="unified-status-grid" aria-label="통합 서비스 상태">
-      <article class="unified-status-card">
+      <article class="unified-status-card stack">
         <header>
           <span>SYSTEM STATUS</span>
           <StatusBadge
@@ -127,7 +127,7 @@ function runtimeSeverity(): "normal" | "attention" {
           <TelemetryValue label="CPU" :value="status?.cpu_percent" unit="%" />
         </div>
       </article>
-      <article class="unified-status-card">
+      <article class="unified-status-card stack">
         <header>
           <span>DISCORD / AI</span>
           <StatusBadge
@@ -154,7 +154,7 @@ function runtimeSeverity(): "normal" | "attention" {
         </div>
         <p class="panel-footnote">LATENCY ATTENTION THRESHOLD / 500 MS</p>
       </article>
-      <article class="unified-status-card">
+      <article class="unified-status-card stack">
         <header>
           <span>DATA LINK</span>
           <StatusBadge
@@ -187,7 +187,7 @@ function runtimeSeverity(): "normal" | "attention" {
       </article>
     </section>
     <section
-      class="unified-status-card recent-errors"
+      class="unified-status-card recent-errors stack"
       aria-label="최근 응답 오류"
     >
       <header>

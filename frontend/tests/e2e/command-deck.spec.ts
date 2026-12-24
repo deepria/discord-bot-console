@@ -195,6 +195,42 @@ test("opens investigation panels through the keyboard command palette", async ({
   await expect(page.getByRole("heading", { name: "LOG STREAM" })).toBeVisible();
 });
 
+test("settings sections keep headings, forms and records separated", async ({
+  page,
+}) => {
+  await mockConsole(page, healthy, { id: "123", role: "admin" });
+  await page.route("**/api/settings/content/instruction", (route) =>
+    route.fulfill({ json: { items: [], awareness: [] } }),
+  );
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
+  const presence = page.getByRole("region", { name: "Discord 상태 표시" });
+  await expect(presence.locator("form")).toBeVisible();
+  const title = await presence.getByRole("heading").boundingBox();
+  const status = await presence.locator(".presence-current").boundingBox();
+  expect(status!.y - (title!.y + title!.height)).toBeGreaterThanOrEqual(12);
+
+  await page.getByRole("button", { name: "지침·지식", exact: true }).click();
+  await page.getByRole("button", { name: "항목 추가" }).click();
+  const content = page.getByRole("region", { name: "동적 지침과 운영 지식" });
+  const field = content.getByLabel("항목 ID");
+  await expect(field).toBeVisible();
+  const label = field.locator("..");
+  await expect(label).toHaveCSS("row-gap", "8px");
+  const toolbar = await content.locator(".content-toolbar").boundingBox();
+  const editor = await content.locator("form").boundingBox();
+  expect(editor!.y - (toolbar!.y + toolbar!.height)).toBeGreaterThanOrEqual(12);
+
+  await page.getByRole("button", { name: "변경 이력", exact: true }).click();
+  const audit = page.getByRole("region", { name: "설정 변경 이력" });
+  await expect(audit.getByText("설정 변경 · 성공")).toBeVisible();
+  const auditTitle = await audit.getByRole("heading").boundingBox();
+  const auditList = await audit.getByRole("list").boundingBox();
+  expect(
+    auditList!.y - (auditTitle!.y + auditTitle!.height),
+  ).toBeGreaterThanOrEqual(12);
+});
+
 test("admin changes Discord Presence and sees the committed value after reload", async ({
   page,
 }) => {

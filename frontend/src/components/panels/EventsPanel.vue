@@ -8,7 +8,7 @@ const { status } = storeToRefs(store);
 </script>
 
 <template>
-  <div class="panel-content event-list" role="log" aria-live="off">
+  <div class="panel-content event-list stack" role="log" aria-live="off">
     <p v-if="status?.events_error" class="inline-alert">
       {{ status.events_error }}
     </p>

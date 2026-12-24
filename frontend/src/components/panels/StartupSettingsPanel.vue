@@ -312,7 +312,7 @@ onUnmounted(() => {
 <template>
   <section class="settings-section stack" aria-labelledby="startup-title">
     <h3 id="startup-title">재시동 후 적용</h3>
-    <p v-if="status" role="status">{{ status }}</p>
+    <p v-if="status" class="startup-status" role="status">{{ status }}</p>
     <p v-if="error" class="inline-alert" role="alert">{{ error }}</p>
     <p v-if="busy && !snapshot">설정을 불러오는 중이에요.</p>
     <button v-if="!snapshot && !busy" type="button" @click="refresh()">
@@ -629,11 +629,17 @@ onUnmounted(() => {
   border-radius: 0.45rem;
   background: var(--surface-raised);
 }
+.startup-status {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
 .startup-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.6rem;
+  gap: var(--space-3);
 }
 .startup-tools label {
   flex: 1 1 12rem;
@@ -643,7 +649,7 @@ onUnmounted(() => {
   margin: 0;
   border: 1px solid var(--line);
   border-radius: 0.45rem;
-  padding: 0 0.75rem;
+  padding: var(--space-2) var(--space-3);
 }
 .startup-group legend {
   padding: 0 0.35rem;
@@ -652,7 +658,7 @@ onUnmounted(() => {
 .startup-field {
   display: grid;
   gap: 0.6rem;
-  padding: 0.75rem 0;
+  padding: var(--space-3) 0;
   min-width: 0;
 }
 .startup-field + .startup-field {

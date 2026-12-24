@@ -19,6 +19,21 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Vertical spacing for sections and forms, including those outside a panel. */
+.stack {
+  --stack-gap: var(--space-4);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}
+
+.form-field {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
 button,
 input,
 textarea,

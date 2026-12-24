@@ -18,6 +18,9 @@
   --danger: #ffadb7;
   --danger-surface: #392431;
   --shadow: rgba(0, 0, 0, 0.35);
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
   --radius-sm: 0.45rem;
   --radius: 0.75rem;
   --layout-width: 84rem;

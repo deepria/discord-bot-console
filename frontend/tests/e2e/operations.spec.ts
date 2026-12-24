@@ -185,14 +185,26 @@ test("settings search keeps runtime values visible and hides editing for a viewe
   );
   await page.goto("/settings");
   await expect(page.getByText("1234567890")).toBeVisible();
+  await expect(page.getByText("웹 검색", { exact: true })).toBeHidden();
   await expect(
-    page.getByText("CHAT_WEB_SEARCH", { exact: true }),
+    page.getByRole("heading", { name: "Discord 상태 표시" }),
+  ).toBeHidden();
+  await page.getByRole("button", { name: "검색과 세계관" }).click();
+  await expect(page.getByText("웹 검색", { exact: true })).toBeVisible();
+  await expect(page.getByText("1234567890")).toBeHidden();
+  const search = page.getByRole("searchbox", { name: "설정 이름 검색" });
+  await search.fill("always_reply");
+  await expect(page.getByText("1234567890")).toBeVisible();
+  await expect(page.getByText("웹 검색", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: /수정$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "변경 이력", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "설정 변경 이력" }),
   ).toBeVisible();
-  await page
-    .getByRole("searchbox", { name: "설정 이름 검색" })
-    .fill("always_reply");
-  await expect(page.getByText("CHAT_WEB_SEARCH", { exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "수정" })).toHaveCount(0);
+  await expect(search).toBeHidden();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
 });
 
 test("legacy console entry resolves to Overview without requesting office assets", async ({
@@ -285,7 +297,15 @@ test("saves a startup revision and waits for Discord readiness after restart", a
   await page
     .getByRole("button", { name: "재시동 후 적용", exact: true })
     .click();
-  await page.getByRole("textbox", { name: "이름만 불렀을 때" }).fill("새 호칭");
+  const field = page.getByRole("textbox", { name: "이름만 불렀을 때" });
+  await expect(field).toBeHidden();
+  await page.getByRole("button", { name: "이름만 불렀을 때 수정" }).click();
+  await field.fill("새 호칭");
+  await page.getByRole("button", { name: "즉시 적용", exact: true }).click();
+  await page
+    .getByRole("button", { name: "재시동 후 적용", exact: true })
+    .click();
+  await expect(field).toHaveValue("새 호칭");
   await page
     .getByRole("button", { name: "변경사항 저장", exact: true })
     .click();
@@ -301,5 +321,6 @@ test("saves a startup revision and waits for Discord readiness after restart", a
   await expect(
     page.getByText("Discord에 연결했고 새 설정의 적용을 확인했어요."),
   ).toBeVisible();
-  await expect(page.getByText("새 호칭", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("새 호칭", { exact: true })).toBeVisible();
+  await expect(page.getByText(/재시동 후 ·/)).toBeHidden();
 });

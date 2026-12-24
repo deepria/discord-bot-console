@@ -138,9 +138,7 @@ test("shows an agent-backed read-only runtime settings snapshot", async ({
 
   await page.getByRole("link", { name: "설정", exact: true }).click();
   await expect(page.getByRole("heading", { name: "리오 설정" })).toBeVisible();
-  await expect(
-    page.getByText("CHAT_WEB_SEARCH", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("웹 검색", { exact: true })).toBeVisible();
   await expect(page.getByText("저장한 값", { exact: true })).toBeVisible();
 });
 
@@ -236,14 +234,15 @@ test("admin changes Discord Presence and sees the committed value after reload",
   });
   await page.goto("/");
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   await expect(page.locator("#presence-status")).toHaveValue("dnd");
   await page.locator("#presence-status").selectOption("online");
   await page.locator("#presence-activity").selectOption("watching");
   await page.locator("#presence-text").fill("서버 상태 확인 중");
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("button", { name: "적용", exact: true }).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Apply", exact: true })
+    .getByRole("button", { name: "적용", exact: true })
     .click();
   await expect(page.locator(".presence-current")).toContainText(
     "Watching 서버 상태 확인 중",
@@ -251,6 +250,7 @@ test("admin changes Discord Presence and sees the committed value after reload",
   expect(writes).toBe(1);
   await page.reload();
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   await expect(page.locator("#presence-status")).toHaveValue("online");
   await expect(page.locator("#presence-text")).toHaveValue("서버 상태 확인 중");
 });
@@ -261,9 +261,10 @@ test("presence form rejects whitespace and prevents viewer changes", async ({
   await mockConsole(page, healthy, { id: "123", role: "admin" });
   await page.goto("/");
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   await page.locator("#presence-text").fill("   ");
   await expect(
-    page.getByRole("button", { name: "Apply", exact: true }),
+    page.getByRole("button", { name: "적용", exact: true }),
   ).toBeDisabled();
   await page.route("**/api/auth/me", (route) =>
     route.fulfill({
@@ -272,9 +273,10 @@ test("presence form rejects whitespace and prevents viewer changes", async ({
   );
   await page.reload();
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   await expect(page.locator("#presence-mode")).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "Apply", exact: true }),
+    page.getByRole("button", { name: "적용", exact: true }),
   ).toBeDisabled();
 });
 
@@ -623,6 +625,7 @@ test("settings confirmations have unique accessible labels", async ({
   await mockConsole(page, healthy, { id: "42", role: "admin" });
   await page.goto("/");
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   const labels = await page.locator("dialog").evaluateAll((dialogs) =>
     dialogs.map((dialog) => {
       const id = dialog.getAttribute("aria-labelledby");
@@ -640,11 +643,11 @@ test("settings confirmations have unique accessible labels", async ({
   page.on("request", (request) => {
     if (request.method() === "PUT") writes++;
   });
-  const apply = page.getByRole("button", { name: "Apply", exact: true });
+  const apply = page.getByRole("button", { name: "적용", exact: true });
   await apply.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", {
-    name: "Discord Presence 변경",
+    name: "Discord 상태 변경",
     exact: true,
   });
   await expect(dialog).toBeVisible();
@@ -660,13 +663,13 @@ test("settings confirmations have unique accessible labels", async ({
   });
   await page.keyboard.press("Shift+Tab");
   await expect(
-    dialog.getByRole("button", { name: "Apply", exact: true }),
+    dialog.getByRole("button", { name: "적용", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(cancel).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
-    dialog.getByRole("button", { name: "Apply", exact: true }),
+    dialog.getByRole("button", { name: "적용", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(cancel).toBeFocused();
@@ -745,6 +748,7 @@ test("keyboard focus indicators and reduced motion remain visible", async ({
     .evaluate((node) => parseFloat(getComputedStyle(node).transitionDuration));
   expect(duration).toBeLessThan(0.01);
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   const field = page.locator("#presence-mode");
   await field.focus();
   await expect(field).toBeFocused();
@@ -773,17 +777,18 @@ test("confirmation returns focus to the panel while its source is disabled", asy
   });
   await page.goto("/");
   await page.getByRole("link", { name: "설정", exact: true }).click();
+  await page.getByRole("button", { name: "Discord 상태", exact: true }).click();
   const settings = page.getByRole("complementary", {
     name: "리오 설정",
     exact: true,
   });
-  await settings.getByRole("button", { name: "Apply", exact: true }).focus();
+  await settings.getByRole("button", { name: "적용", exact: true }).focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", {
-    name: "Discord Presence 변경",
+    name: "Discord 상태 변경",
     exact: true,
   });
-  await dialog.getByRole("button", { name: "Apply", exact: true }).focus();
+  await dialog.getByRole("button", { name: "적용", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(settings).toBeFocused();
@@ -793,7 +798,7 @@ test("confirmation returns focus to the panel while its source is disabled", asy
   release();
   await expect(
     settings
-      .getByRole("region", { name: "DISCORD PRESENCE", exact: true })
+      .getByRole("region", { name: "Discord 상태 표시", exact: true })
       .getByRole("status"),
   ).toContainText("Synthetic validation rejection");
 });

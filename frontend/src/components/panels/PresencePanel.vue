@@ -86,11 +86,11 @@ watch(presencePending, (pending, wasPending) => {
     class="operations-history presence-panel"
     aria-labelledby="presence-title"
   >
-    <h3 id="presence-title">DISCORD PRESENCE</h3>
+    <h3 id="presence-title">Discord 상태 표시</h3>
     <p v-if="presenceError" class="inline-alert">
       {{ presence ? "STALE · " : "UNAVAILABLE · " }}{{ presenceError }}
     </p>
-    <p v-if="!presence">Presence 설정을 불러오는 중입니다.</p>
+    <p v-if="!presence">Discord 상태를 불러오는 중이에요.</p>
     <template v-else>
       <p class="presence-current">
         <span
@@ -141,7 +141,7 @@ watch(presencePending, (pending, wasPending) => {
         @submit.prevent="confirming = true"
         @input="dirty = true"
       >
-        <label for="presence-mode">Mode</label>
+        <label for="presence-mode">상태 설정 방식</label>
         <select
           id="presence-mode"
           v-model="draft.mode"
@@ -156,7 +156,7 @@ watch(presencePending, (pending, wasPending) => {
           지원 예정입니다.
         </p>
         <template v-else>
-          <label for="presence-status">Status</label>
+          <label for="presence-status">접속 상태</label>
           <select
             id="presence-status"
             v-model="draft.status"
@@ -170,7 +170,7 @@ watch(presencePending, (pending, wasPending) => {
               {{ STATUS_LABELS[status] }}
             </option>
           </select>
-          <label for="presence-activity">Activity</label>
+          <label for="presence-activity">활동 유형</label>
           <select
             id="presence-activity"
             v-model="draft.activity_type"
@@ -184,7 +184,7 @@ watch(presencePending, (pending, wasPending) => {
               {{ ACTIVITY_LABELS[activity] }}
             </option>
           </select>
-          <label for="presence-text">Activity Text</label>
+          <label for="presence-text">활동 문구</label>
           <input
             id="presence-text"
             v-model="draft.activity_text"
@@ -204,7 +204,7 @@ watch(presencePending, (pending, wasPending) => {
         </p>
         <div>
           <button type="submit" :disabled="locked || !!textError">
-            {{ presencePending ? "적용 확인 중…" : "Apply" }}
+            {{ presencePending ? "적용 확인 중…" : "적용" }}
           </button>
           <button
             type="button"
@@ -226,7 +226,7 @@ watch(presencePending, (pending, wasPending) => {
         {{ presence.operation.error }}
       </p>
       <details v-if="presence.audit.length">
-        <summary>PRESENCE CHANGE HISTORY</summary>
+        <summary>상태 변경 이력</summary>
         <ol>
           <li v-for="event in presence.audit" :key="event.request_id">
             {{ event.actor_id }} · {{ event.outcome }} ·
@@ -244,13 +244,13 @@ watch(presencePending, (pending, wasPending) => {
     </button>
     <ConfirmDialog
       :open="confirming"
-      title="Discord Presence 변경"
+      title="Discord 상태 변경"
       :description="
         draft.mode === 'auto'
           ? 'Online / Playing 대기 중 기본 정책으로 전환합니다.'
           : `${STATUS_LABELS[draft.status]} / ${ACTIVITY_LABELS[draft.activity_type]} ${draft.activity_text.trim()}을 적용하고 재시작 후에도 유지합니다.`
       "
-      confirm-label="Apply"
+      confirm-label="적용"
       @confirm="apply"
       @cancel="confirming = false"
     />

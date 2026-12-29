@@ -185,12 +185,13 @@
 
 /* Reserve the action lane so missing buttons cannot move the value column. */
 .settings-row {
+  --settings-action-width: 10rem;
   display: grid;
   grid-template:
     "label value actions" auto
     "source value actions" auto
     "editor editor editor" auto /
-    minmax(0, 0.9fr) minmax(0, 1fr) 9rem;
+    minmax(0, 0.9fr) minmax(0, 1fr) var(--settings-action-width);
   align-items: start;
   row-gap: 0;
   column-gap: var(--space-3);
@@ -212,8 +213,17 @@
 }
 
 .settings-row > .settings-row-actions {
+  display: grid;
   grid-area: actions;
-  justify-content: flex-end;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  align-items: stretch;
+  justify-content: end;
+}
+
+.settings-row-actions > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .settings-row > .settings-editor {
@@ -331,7 +341,7 @@
       "value value" auto
       "source actions" auto
       "editor editor" auto /
-      minmax(0, 1fr) minmax(0, 9rem);
+      minmax(0, 1fr) minmax(0, var(--settings-action-width));
   }
 
   .settings-row > .settings-value {

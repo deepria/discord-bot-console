@@ -184,14 +184,14 @@ onMounted(() => void request());
           />
         </div>
       </template>
-      <div>
+      <div class="settings-actions">
         <button type="submit" :disabled="busy">저장</button>
         <button type="button" @click="editor = undefined">취소</button>
       </div>
     </form>
     <p v-if="!busy && !error && !filtered.length">표시할 항목이 없어요.</p>
     <ul v-else class="content-list stack">
-      <li v-for="row in filtered" :key="row.id">
+      <li v-for="row in filtered" :key="row.id" class="settings-card">
         <details>
           <summary>
             {{ row.id }} · {{ row.enabled ? "사용 중" : "꺼짐" }}

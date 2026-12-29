@@ -195,6 +195,90 @@ test("opens investigation panels through the keyboard command palette", async ({
   await expect(page.getByRole("heading", { name: "LOG STREAM" })).toBeVisible();
 });
 
+test("settings values align with unequal row actions and opened editors have consistent gaps", async ({
+  page,
+  isMobile,
+}) => {
+  await mockConsole(page, healthy, { id: "123", role: "admin" });
+  await page.route("**/api/settings/runtime", (route) =>
+    route.fulfill({
+      json: {
+        settings: [
+          {
+            key: "call_prefixes",
+            env_name: "CALL_PREFIXES",
+            kind: "prefixes",
+            empty_allowed: false,
+            source: "db",
+            value: ["리오야"],
+            display_value: "리오야",
+          },
+          {
+            key: "other_bot_call_prefixes",
+            env_name: "OTHER_BOT_CALL_PREFIXES",
+            kind: "prefixes",
+            empty_allowed: false,
+            source: "startup",
+            value: ["히나야", "케이야", "호시노야", "키사키야"],
+            display_value: "히나야, 케이야, 호시노야, 키사키야",
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.setViewportSize({ width: isMobile ? 320 : 1280, height: 900 });
+  await page.goto("/settings");
+  const first = page.locator("article").filter({
+    has: page.getByRole("button", {
+      name: "리오 호출어 기본값으로",
+      exact: true,
+    }),
+  });
+  const second = page.locator("article").filter({
+    has: page.getByRole("button", { name: "다른 봇 호출어 수정", exact: true }),
+  });
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const firstValue = await first.locator("output").boundingBox();
+  const secondValue = await second.locator("output").boundingBox();
+  expect(firstValue!.x).toBeCloseTo(secondValue!.x);
+  const editAction = await first
+    .getByRole("button", { name: "리오 호출어 수정", exact: true })
+    .boundingBox();
+  const resetAction = await first
+    .getByRole("button", { name: "리오 호출어 기본값으로", exact: true })
+    .boundingBox();
+  expect(editAction!.y).toBeCloseTo(resetAction!.y);
+
+  await second.getByRole("button", { name: "다른 봇 호출어 수정" }).click();
+  const editor = second.locator("form");
+  const entries = editor.getByRole("listitem");
+  await expect(entries).toHaveCount(4);
+  const firstEntry = await entries.nth(0).boundingBox();
+  const nextEntry = await entries.nth(1).boundingBox();
+  expect(
+    nextEntry!.y - firstEntry!.y - firstEntry!.height,
+  ).toBeGreaterThanOrEqual(8);
+  const firstDelete = await entries.nth(0).getByRole("button").boundingBox();
+  const lastDelete = await entries.nth(3).getByRole("button").boundingBox();
+  expect(firstDelete!.x).toBeCloseTo(lastDelete!.x);
+
+  const lastEntry = await entries.last().boundingBox();
+  const input = await editor
+    .getByRole("textbox", { name: "다른 봇 호출어 새 값" })
+    .boundingBox();
+  const notes = await editor.locator(".settings-notes").boundingBox();
+  expect(input!.y - lastEntry!.y - lastEntry!.height).toBeGreaterThanOrEqual(8);
+  expect(notes!.y - input!.y - input!.height).toBeGreaterThanOrEqual(12);
+  const editorBox = await editor.boundingBox();
+  const rowBox = await second.boundingBox();
+  expect(editorBox!.width).toBeGreaterThan(rowBox!.width - 32);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+});
+
 test("settings sections keep headings, forms and records separated", async ({
   page,
 }) => {

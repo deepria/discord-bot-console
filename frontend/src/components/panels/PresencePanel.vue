@@ -142,92 +142,100 @@ watch(presencePending, (pending, wasPending) => {
         @submit.prevent="confirming = true"
         @input="dirty = true"
       >
-        <div class="setting-label">
-          <label for="presence-mode">상태 설정 방식</label>
-          <SettingHelp
-            label="상태 설정 방식"
-            text="Auto는 온라인 상태와 ‘대기 중’ 활동을 표시하고, Manual은 직접 지정한 상태와 활동을 표시해요."
-          />
+        <div class="form-field">
+          <div class="setting-label">
+            <label for="presence-mode">상태 설정 방식</label>
+            <SettingHelp
+              label="상태 설정 방식"
+              text="Auto는 온라인 상태와 ‘대기 중’ 활동을 표시하고, Manual은 직접 지정한 상태와 활동을 표시해요."
+            />
+          </div>
+          <select
+            id="presence-mode"
+            v-model="draft.mode"
+            :disabled="locked"
+            @change="editMode"
+          >
+            <option value="auto">Auto</option>
+            <option value="manual">Manual</option>
+          </select>
         </div>
-        <select
-          id="presence-mode"
-          v-model="draft.mode"
-          :disabled="locked"
-          @change="editMode"
-        >
-          <option value="auto">Auto</option>
-          <option value="manual">Manual</option>
-        </select>
         <p v-if="draft.mode === 'auto'" class="panel-footnote">
           Auto는 Online / Playing 대기 중을 적용합니다. 작업별 자동 규칙은 후속
           지원 예정입니다.
         </p>
         <template v-else>
-          <div class="setting-label">
-            <label for="presence-status">접속 상태</label>
-            <SettingHelp
-              label="접속 상태"
-              text="Discord에서 리오가 온라인, 자리 비움, 방해 금지, 오프라인 표시 중 어떤 상태로 보일지 정해요."
-            />
-          </div>
-          <select
-            id="presence-status"
-            v-model="draft.status"
-            :disabled="locked"
-          >
-            <option
-              v-for="status in presence.capabilities.statuses"
-              :key="status"
-              :value="status"
+          <div class="form-field">
+            <div class="setting-label">
+              <label for="presence-status">접속 상태</label>
+              <SettingHelp
+                label="접속 상태"
+                text="Discord에서 리오가 온라인, 자리 비움, 방해 금지, 오프라인 표시 중 어떤 상태로 보일지 정해요."
+              />
+            </div>
+            <select
+              id="presence-status"
+              v-model="draft.status"
+              :disabled="locked"
             >
-              {{ STATUS_LABELS[status] }}
-            </option>
-          </select>
-          <div class="setting-label">
-            <label for="presence-activity">활동 유형</label>
-            <SettingHelp
-              label="활동 유형"
-              text="활동 문구 앞에 ‘플레이 중’, ‘시청 중’, ‘듣는 중’ 중 무엇을 표시할지 정해요."
-            />
+              <option
+                v-for="status in presence.capabilities.statuses"
+                :key="status"
+                :value="status"
+              >
+                {{ STATUS_LABELS[status] }}
+              </option>
+            </select>
           </div>
-          <select
-            id="presence-activity"
-            v-model="draft.activity_type"
-            :disabled="locked"
-          >
-            <option
-              v-for="activity in presence.capabilities.activity_types"
-              :key="activity"
-              :value="activity"
+          <div class="form-field">
+            <div class="setting-label">
+              <label for="presence-activity">활동 유형</label>
+              <SettingHelp
+                label="활동 유형"
+                text="활동 문구 앞에 ‘플레이 중’, ‘시청 중’, ‘듣는 중’ 중 무엇을 표시할지 정해요."
+              />
+            </div>
+            <select
+              id="presence-activity"
+              v-model="draft.activity_type"
+              :disabled="locked"
             >
-              {{ ACTIVITY_LABELS[activity] }}
-            </option>
-          </select>
-          <div class="setting-label">
-            <label for="presence-text">활동 문구</label>
-            <SettingHelp
-              label="활동 문구"
-              text="Discord 프로필에 표시할 활동 내용을 바꿔요."
-            />
+              <option
+                v-for="activity in presence.capabilities.activity_types"
+                :key="activity"
+                :value="activity"
+              >
+                {{ ACTIVITY_LABELS[activity] }}
+              </option>
+            </select>
           </div>
-          <input
-            id="presence-text"
-            v-model="draft.activity_text"
-            :disabled="locked"
-            :aria-invalid="!!textError"
-            aria-describedby="presence-text-help"
-            placeholder="코드 수정 중"
-          />
-          <small id="presence-text-help">{{
-            textError ??
-            `${Array.from(draft.activity_text.trim()).length} / ${maximum}자`
-          }}</small>
+          <div class="form-field">
+            <div class="setting-label">
+              <label for="presence-text">활동 문구</label>
+              <SettingHelp
+                label="활동 문구"
+                text="Discord 프로필에 표시할 활동 내용을 바꿔요."
+              />
+            </div>
+            <input
+              id="presence-text"
+              v-model="draft.activity_text"
+              :disabled="locked"
+              :aria-invalid="!!textError"
+              aria-describedby="presence-text-help"
+              placeholder="코드 수정 중"
+            />
+            <small id="presence-text-help">{{
+              textError ??
+              `${Array.from(draft.activity_text.trim()).length} / ${maximum}자`
+            }}</small>
+          </div>
         </template>
         <p class="panel-footnote">
           Manual은 재시작 후에도 유지됩니다. Invisible은 오프라인으로 표시되며
           Bot은 계속 동작합니다. Streaming은 현재 지원하지 않습니다.
         </p>
-        <div>
+        <div class="settings-actions">
           <button type="submit" :disabled="locked || !!textError">
             {{ presencePending ? "적용 확인 중…" : "적용" }}
           </button>

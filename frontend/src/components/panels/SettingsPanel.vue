@@ -463,9 +463,17 @@ onMounted(() => {
             <p v-if="search && !groupedSettings.length">
               일치하는 설정이 없습니다.
             </p>
-            <template v-for="group in groupedSettings" :key="group.name">
+            <div
+              v-for="group in groupedSettings"
+              :key="group.name"
+              class="settings-group"
+            >
               <h4>{{ group.name }}</h4>
-              <article v-for="setting in group.rows" :key="setting.key">
+              <article
+                v-for="setting in group.rows"
+                :key="setting.key"
+                class="settings-card settings-row"
+              >
                 <div class="setting-label">
                   <strong>{{ labels[setting.key] ?? setting.env_name }}</strong>
                   <SettingHelp
@@ -473,13 +481,18 @@ onMounted(() => {
                     :text="runtimeHelp[setting.key]"
                   />
                 </div>
-                <output>{{ settingValue(setting) }}</output>
-                <span :class="`source-${setting.source}`">
+                <output class="settings-value">{{
+                  settingValue(setting)
+                }}</output>
+                <span
+                  class="settings-source"
+                  :class="`source-${setting.source}`"
+                >
                   {{ setting.source === "db" ? "저장한 값" : "시작 기본값" }}
                 </span>
                 <div
                   v-if="!workspace || canManagePresence"
-                  class="settings-actions"
+                  class="settings-actions settings-row-actions"
                 >
                   <button
                     type="button"
@@ -506,121 +519,131 @@ onMounted(() => {
                 </div>
                 <form
                   v-if="editing?.key === setting.key && !confirming"
-                  class="settings-editor row-editor"
+                  class="settings-editor"
                   @submit.prevent="prepareWrite"
                 >
-                  <label :for="`setting-${editing.key}`"
-                    >{{ labels[editing.key] ?? editing.env_name }} 새 값</label
-                  >
-                  <select
-                    v-if="editing.kind === 'bool'"
-                    :id="`setting-${editing.key}`"
-                    v-model="draft"
-                  >
-                    <option value="on">켜기</option>
-                    <option value="off">끄기</option>
-                  </select>
-                  <select
-                    v-else-if="editing.key === 'external_context_policy'"
-                    :id="`setting-${editing.key}`"
-                    v-model="draft"
-                  >
-                    <option value="bot_interactions_only">
-                      리오와의 대화만
-                    </option>
-                    <option value="full">채널 문맥 포함</option>
-                  </select>
-                  <template
-                    v-else-if="
-                      editing.kind === 'prefixes' ||
-                      editing.kind === 'channel_ids'
-                    "
-                  >
-                    <label
-                      v-if="editing.kind === 'channel_ids' && guilds.length"
-                      >채널 선택
-                      <select @change="addChannel">
-                        <option value="">채널 이름</option>
-                        <optgroup
-                          v-for="guild in guilds"
-                          :key="guild.id"
-                          :label="guild.name"
-                        >
-                          <option
-                            v-for="channel in guild.channels"
-                            :key="channel.id"
-                            :value="channel.id"
+                  <div class="form-field">
+                    <label :for="`setting-${editing.key}`"
+                      >{{ labels[editing.key] ?? editing.env_name }} 새
+                      값</label
+                    >
+                    <select
+                      v-if="editing.kind === 'bool'"
+                      :id="`setting-${editing.key}`"
+                      v-model="draft"
+                    >
+                      <option value="on">켜기</option>
+                      <option value="off">끄기</option>
+                    </select>
+                    <select
+                      v-else-if="editing.key === 'external_context_policy'"
+                      :id="`setting-${editing.key}`"
+                      v-model="draft"
+                    >
+                      <option value="bot_interactions_only">
+                        리오와의 대화만
+                      </option>
+                      <option value="full">채널 문맥 포함</option>
+                    </select>
+                    <template
+                      v-else-if="
+                        editing.kind === 'prefixes' ||
+                        editing.kind === 'channel_ids'
+                      "
+                    >
+                      <label
+                        v-if="editing.kind === 'channel_ids' && guilds.length"
+                        class="form-field"
+                        >채널 선택
+                        <select @change="addChannel">
+                          <option value="">채널 이름</option>
+                          <optgroup
+                            v-for="guild in guilds"
+                            :key="guild.id"
+                            :label="guild.name"
                           >
-                            #{{ channel.name }}
-                          </option>
-                        </optgroup>
-                      </select>
-                    </label>
-                    <ul v-if="listDraft.length">
-                      <li v-for="(entry, index) in listDraft" :key="entry">
-                        {{
-                          guilds
-                            .flatMap((guild) => guild.channels)
-                            .find((channel) => channel.id === entry)?.name ??
-                          entry
-                        }}
+                            <option
+                              v-for="channel in guild.channels"
+                              :key="channel.id"
+                              :value="channel.id"
+                            >
+                              #{{ channel.name }}
+                            </option>
+                          </optgroup>
+                        </select>
+                      </label>
+                      <ul
+                        v-if="listDraft.length"
+                        class="settings-entries"
+                        role="list"
+                      >
+                        <li v-for="(entry, index) in listDraft" :key="entry">
+                          <span>{{
+                            guilds
+                              .flatMap((guild) => guild.channels)
+                              .find((channel) => channel.id === entry)?.name ??
+                            entry
+                          }}</span>
+                          <button
+                            type="button"
+                            :aria-label="`${entry} 삭제`"
+                            @click="listDraft.splice(index, 1)"
+                          >
+                            삭제
+                          </button>
+                        </li>
+                      </ul>
+                      <div class="settings-entry-control">
+                        <input
+                          :id="`setting-${editing.key}`"
+                          v-model="newEntry"
+                          :inputmode="
+                            editing.kind === 'channel_ids' ? 'numeric' : 'text'
+                          "
+                          @keydown.enter.prevent="addEntry"
+                        />
                         <button
                           type="button"
-                          :aria-label="`${entry} 삭제`"
-                          @click="listDraft.splice(index, 1)"
+                          :disabled="!newEntry.trim()"
+                          @click="addEntry"
                         >
-                          삭제
+                          추가
                         </button>
-                      </li>
-                    </ul>
-                    <div>
-                      <input
-                        :id="`setting-${editing.key}`"
-                        v-model="newEntry"
-                        :inputmode="
-                          editing.kind === 'channel_ids' ? 'numeric' : 'text'
-                        "
-                        @keydown.enter.prevent="addEntry"
-                      />
-                      <button
-                        type="button"
-                        :disabled="!newEntry.trim()"
-                        @click="addEntry"
-                      >
-                        추가
-                      </button>
-                    </div>
-                  </template>
-                  <input
-                    v-else-if="
-                      editing.kind === 'int' || editing.kind === 'number'
-                    "
-                    :id="`setting-${editing.key}`"
-                    :value="draft"
-                    type="number"
-                    required
-                    :step="editing.kind === 'int' ? 1 : 'any'"
-                    :min="editing.minimum ?? undefined"
-                    :max="editing.maximum ?? undefined"
-                    @input="draft = ($event.target as HTMLInputElement).value"
-                  />
-                  <input
-                    v-else
-                    :id="`setting-${editing.key}`"
-                    v-model="draft"
-                  />
-                  <small
-                    >제약: {{ constraint(editing) }}. 적용 전 확인이
-                    필요합니다.</small
-                  >
-                  <p class="panel-footnote">{{ guidance(editing) }}</p>
-                  <div>
+                      </div>
+                    </template>
+                    <input
+                      v-else-if="
+                        editing.kind === 'int' || editing.kind === 'number'
+                      "
+                      :id="`setting-${editing.key}`"
+                      :value="draft"
+                      type="number"
+                      required
+                      :step="editing.kind === 'int' ? 1 : 'any'"
+                      :min="editing.minimum ?? undefined"
+                      :max="editing.maximum ?? undefined"
+                      @input="draft = ($event.target as HTMLInputElement).value"
+                    />
+                    <input
+                      v-else
+                      :id="`setting-${editing.key}`"
+                      v-model="draft"
+                    />
+                  </div>
+                  <div class="settings-notes">
+                    <p>
+                      제약: {{ constraint(editing) }}. 적용 전 확인이
+                      필요합니다.
+                    </p>
+                    <p>{{ guidance(editing) }}</p>
+                  </div>
+                  <div class="settings-actions">
                     <button type="submit">확인 단계</button
                     ><button type="button" @click="editing = null">취소</button>
                   </div>
                 </form>
               </article>
-            </template>
+            </div>
           </div>
           <p v-if="runtimeSettingResult" class="panel-footnote">
             {{ runtimeSettingResult }}
@@ -659,7 +682,9 @@ onMounted(() => {
                     v-model="scopeInput"
                     placeholder="guild:123:channel:456"
                 /></label>
-                <button type="submit">범위 열기</button>
+                <div class="settings-actions">
+                  <button type="submit">범위 열기</button>
+                </div>
               </form>
             </details>
             <p v-if="policyWriteError" class="inline-alert" role="alert">
@@ -668,36 +693,42 @@ onMounted(() => {
             <article
               v-for="(label, key) in policyLabels"
               :key="key"
-              class="policy-row"
+              class="settings-row settings-card"
             >
               <div class="setting-label">
                 <strong>{{ label }}</strong>
                 <SettingHelp :label="label" :text="policyHelp[key]" />
               </div>
-              <span
-                >{{
+              <div class="settings-value">
+                {{
                   policyValues[displayedPolicy[`${key}_effective`]] ??
                   displayedPolicy[`${key}_effective`]
                 }}
-                <small>{{
-                  policySources[displayedPolicy[`${key}_source`]] ??
-                  displayedPolicy[`${key}_source`]
-                }}</small>
-              </span>
-              <button
+                <div class="settings-source">
+                  {{
+                    policySources[displayedPolicy[`${key}_source`]] ??
+                    displayedPolicy[`${key}_source`]
+                  }}
+                </div>
+              </div>
+              <div
                 v-if="!workspace || canManagePresence"
-                type="button"
-                :aria-label="`${label} 정책 수정`"
-                @click="
-                  editPolicy(
-                    key,
-                    displayedPolicy.scope,
-                    displayedPolicy[`${key}_override`],
-                  )
-                "
+                class="settings-actions settings-row-actions"
               >
-                수정
-              </button>
+                <button
+                  type="button"
+                  :aria-label="`${label} 정책 수정`"
+                  @click="
+                    editPolicy(
+                      key,
+                      displayedPolicy.scope,
+                      displayedPolicy[`${key}_override`],
+                    )
+                  "
+                >
+                  수정
+                </button>
+              </div>
             </article>
           </div>
           <form
@@ -705,29 +736,31 @@ onMounted(() => {
             class="settings-editor"
             @submit.prevent="confirmingPolicy = true"
           >
-            <label :for="'policy-value'"
-              >{{ policyLabels[editingPolicy.policy] }} 설정</label
-            >
-            <select id="policy-value" v-model="editingPolicy.value">
-              <option v-if="editingPolicy.scope !== 'global'" value="inherit">
-                상속
-              </option>
-              <option
-                v-for="value in editingPolicy.policy === 'memory'
-                  ? ['normal', 'read_only', 'write_only', 'off']
-                  : editingPolicy.policy === 'chatlog'
-                    ? ['on', 'off']
-                    : ['all', 'direct']"
-                :key="value"
-                :value="value"
+            <div class="form-field">
+              <label for="policy-value"
+                >{{ policyLabels[editingPolicy.policy] }} 설정</label
               >
-                {{ policyValues[value] ?? value }}
-              </option>
-            </select>
+              <select id="policy-value" v-model="editingPolicy.value">
+                <option v-if="editingPolicy.scope !== 'global'" value="inherit">
+                  상속
+                </option>
+                <option
+                  v-for="value in editingPolicy.policy === 'memory'
+                    ? ['normal', 'read_only', 'write_only', 'off']
+                    : editingPolicy.policy === 'chatlog'
+                      ? ['on', 'off']
+                      : ['all', 'direct']"
+                  :key="value"
+                  :value="value"
+                >
+                  {{ policyValues[value] ?? value }}
+                </option>
+              </select>
+            </div>
             <p class="panel-footnote">
               수집 범위를 바꾸면 리오가 보관하던 채널의 최근 문맥을 비워요.
             </p>
-            <div>
+            <div class="settings-actions">
               <button type="submit">확인 단계</button
               ><button type="button" @click="editingPolicy = null">취소</button>
             </div>

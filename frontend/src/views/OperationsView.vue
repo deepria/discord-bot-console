@@ -12,6 +12,7 @@ import { useOperationsStore } from "../stores/operations";
 import type { ConsoleActor, MonitorId, UsageResponse } from "../types/api";
 import { formatKst } from "../utils/format";
 import "../styles/operations.css";
+import "../styles/settings.css";
 
 const route = useRoute();
 const router = useRouter();

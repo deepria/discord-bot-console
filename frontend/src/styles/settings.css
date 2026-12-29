@@ -1,0 +1,350 @@
+/* Settings layout uses shared spacing tokens and named row regions. */
+.settings-panel {
+  width: clamp(420px, 44vw, 760px);
+}
+
+.settings-search {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.settings-panel .settings-layout {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 12rem) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.settings-panel .settings-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-self: start;
+  position: sticky;
+  top: 1rem;
+  padding: 0.85rem;
+  border-right: 1px solid var(--line);
+  background: var(--surface-strong);
+}
+
+.settings-panel .settings-navigation button,
+.settings-panel .settings-filters button {
+  min-height: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+}
+
+.settings-panel button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-surface);
+  color: var(--ink);
+}
+
+.settings-panel .settings-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings-panel .settings-filters button {
+  border-color: var(--line);
+}
+
+.settings-panel .settings-body {
+  container: settings / inline-size;
+  min-width: 0;
+  padding: clamp(0.85rem, 2vw, 1.3rem);
+  font: 400 0.95rem/1.5 var(--font-ui);
+}
+
+.settings-panel .settings-body :is(h3, h4) {
+  margin: 0;
+  color: inherit;
+  font: 650 1.04rem/1.35 var(--font-ui);
+}
+
+.settings-panel .settings-body :is(input, select, textarea) {
+  max-width: 100%;
+  min-height: 2.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  color: inherit;
+  background: var(--surface-strong);
+  font: inherit;
+}
+
+.settings-panel .settings-body button:not(.setting-help) {
+  min-height: 2.5rem;
+  font: 600 0.85rem/1.3 var(--font-ui);
+}
+
+.settings-panel .settings-body button:not(:disabled, .setting-help):hover {
+  border-color: var(--accent);
+}
+
+.settings-panel .settings-body button:not([aria-pressed], .setting-help) {
+  border: 1px solid var(--line-strong);
+  border-radius: 0.35rem;
+  padding-inline: 0.65rem;
+  color: inherit;
+  background: var(--surface-raised);
+}
+
+.settings-panel .settings-body button:disabled {
+  opacity: 0.55;
+}
+
+.settings-panel .settings-search {
+  max-width: 32rem;
+}
+
+.settings-panel .content-toolbar {
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.settings-panel .content-toolbar .form-field {
+  flex: 1 1 10rem;
+}
+
+.settings-panel .content-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-panel .content-list summary {
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.settings-panel .content-entry {
+  --stack-gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .settings-panel .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings-panel .settings-navigation {
+    display: grid;
+    position: static;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0.6rem;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .settings-panel .settings-navigation button {
+    min-height: 2.75rem;
+    padding: 0.35rem;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+}
+
+/* Groups, rows, and editors share the same spacing across settings sections. */
+.settings-section :is(p, pre),
+.presence-panel :is(p, pre) {
+  margin: 0;
+}
+
+.settings-list,
+.settings-group,
+.policy-list,
+.settings-entries {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.settings-list {
+  gap: var(--space-4);
+}
+
+.settings-group {
+  gap: var(--space-3);
+}
+
+.settings-card {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(1, 13, 23, 0.52);
+}
+
+/* Reserve the action lane so missing buttons cannot move the value column. */
+.settings-row {
+  display: grid;
+  grid-template:
+    "label value actions" auto
+    "source value actions" auto
+    "editor editor editor" auto /
+    minmax(0, 0.9fr) minmax(0, 1fr) 9rem;
+  align-items: start;
+  row-gap: 0;
+  column-gap: var(--space-3);
+}
+
+.settings-row > .setting-label {
+  grid-area: label;
+}
+
+.settings-row > .settings-value {
+  grid-area: value;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.settings-row > .settings-source {
+  grid-area: source;
+}
+
+.settings-row > .settings-row-actions {
+  grid-area: actions;
+  justify-content: flex-end;
+}
+
+.settings-row > .settings-editor {
+  grid-area: editor;
+  margin-block-start: var(--space-3);
+}
+
+.setting-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.settings-source,
+.settings-editor .settings-notes {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.source-db {
+  color: var(--accent);
+}
+
+.settings-editor {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+}
+
+.settings-editor :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-entry-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-editor > .settings-actions {
+  margin-block-start: var(--space-1);
+}
+
+.settings-entries {
+  width: min(100%, 28rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-entries > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.settings-entry-control {
+  width: min(100%, 28rem);
+}
+
+.settings-entry-control input {
+  flex: 1 1 10rem;
+  width: auto;
+}
+
+.settings-notes {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.settings-body details > .settings-editor,
+.settings-editor details > pre {
+  margin-block-start: var(--space-2);
+}
+
+.presence-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.presence-dot {
+  font-size: 16px;
+}
+.presence-online {
+  color: var(--signal);
+}
+.presence-idle {
+  color: var(--attention);
+}
+.presence-dnd {
+  color: var(--danger);
+}
+.presence-invisible {
+  color: var(--muted);
+}
+@container settings (max-width: 36rem) {
+  .settings-row {
+    grid-template:
+      "label label" auto
+      "value value" auto
+      "source actions" auto
+      "editor editor" auto /
+      minmax(0, 1fr) minmax(0, 9rem);
+  }
+
+  .settings-row > .settings-value {
+    margin-block-start: var(--space-1);
+  }
+
+  .settings-row > :is(.settings-source, .settings-row-actions) {
+    margin-block-start: var(--space-2);
+  }
+}
+
+@media (max-width: 540px) {
+  .settings-panel {
+    width: min(100%, 100vw);
+  }
+}

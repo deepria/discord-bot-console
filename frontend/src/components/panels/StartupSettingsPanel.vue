@@ -327,7 +327,10 @@ onUnmounted(() => {
       novalidate
       @submit.prevent="submit()"
     >
-      <div v-if="dirty || snapshot.saved_revision" class="startup-actions">
+      <div
+        v-if="dirty || snapshot.saved_revision"
+        class="startup-actions stack"
+      >
         <p v-if="snapshot.saved_revision" role="status">
           재시동 대기
           {{
@@ -407,17 +410,21 @@ onUnmounted(() => {
           class="startup-rule-preview"
         >
           <summary>검색 조건 시험</summary>
-          <div class="startup-editor">
-            <label for="routing-sample">검색 조건 시험 메시지</label>
-            <input
-              id="routing-sample"
-              v-model="sample"
-              maxlength="2000"
-              @keydown.enter.prevent="preview"
-            />
-            <button type="button" :disabled="!sample.trim()" @click="preview">
-              분류 확인
-            </button>
+          <div class="settings-editor">
+            <div class="form-field">
+              <label for="routing-sample">검색 조건 시험 메시지</label>
+              <input
+                id="routing-sample"
+                v-model="sample"
+                maxlength="2000"
+                @keydown.enter.prevent="preview"
+              />
+            </div>
+            <div class="settings-actions">
+              <button type="button" :disabled="!sample.trim()" @click="preview">
+                분류 확인
+              </button>
+            </div>
             <output v-if="sampleResult">{{ sampleResult }}</output>
           </div>
         </details>
@@ -426,15 +433,15 @@ onUnmounted(() => {
           :key="field.key"
           class="startup-field"
         >
-          <div class="startup-row">
-            <div>
-              <div class="setting-label">
-                <strong>{{ field.label }}</strong>
-                <SettingHelp
-                  :label="field.label"
-                  :text="startupHelp[field.key]"
-                />
-              </div>
+          <div class="settings-row">
+            <div class="setting-label">
+              <strong>{{ field.label }}</strong>
+              <SettingHelp
+                :label="field.label"
+                :text="startupHelp[field.key]"
+              />
+            </div>
+            <div class="settings-value">
               <p class="startup-summary">{{ abbreviated(field.current) }}</p>
               <p v-if="field.current !== field.saved" class="startup-next">
                 재시동 후 · {{ abbreviated(field.saved) }}
@@ -443,121 +450,136 @@ onUnmounted(() => {
                 저장 전 · {{ abbreviated(draft(field)) }}
               </p>
             </div>
-            <button
-              type="button"
-              :aria-label="`${field.label} 수정`"
-              :aria-expanded="openField === field.key"
-              :aria-controls="`startup-editor-${field.key}`"
-              @click="openField = openField === field.key ? '' : field.key"
-            >
-              {{ openField === field.key ? "닫기" : "수정" }}
-            </button>
-          </div>
-          <div
-            v-if="openField === field.key"
-            :id="`startup-editor-${field.key}`"
-            class="startup-editor"
-          >
-            <label :for="`startup-${field.key}`">{{ field.label }}</label>
-            <details v-if="field.kind === 'multiline'">
-              <summary>현재 적용된 본문 보기</summary>
-              <pre>{{ visible(field.current) }}</pre>
-            </details>
-            <textarea
-              v-if="field.kind === 'multiline'"
-              :id="`startup-${field.key}`"
-              :value="String(draft(field))"
-              :disabled="
-                field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
-              "
-              :maxlength="field.maximum ?? undefined"
-              rows="5"
-              required
-              @input="
-                edit(field.key, ($event.target as HTMLTextAreaElement).value)
-              "
-            />
-            <select
-              v-else-if="field.options.length"
-              :id="`startup-${field.key}`"
-              :value="String(draft(field))"
-              @change="
-                edit(field.key, ($event.target as HTMLSelectElement).value)
-              "
-            >
-              <option
-                v-for="option in field.options"
-                :key="option"
-                :value="option"
+            <div class="settings-actions settings-row-actions">
+              <button
+                type="button"
+                :aria-label="`${field.label} 수정`"
+                :aria-expanded="openField === field.key"
+                :aria-controls="`startup-editor-${field.key}`"
+                @click="openField = openField === field.key ? '' : field.key"
               >
-                {{ option }}
-              </option>
-            </select>
-            <select
-              v-else-if="field.kind === 'bool'"
-              :id="`startup-${field.key}`"
-              :value="String(draft(field))"
-              @change="
-                edit(
-                  field.key,
-                  ($event.target as HTMLSelectElement).value === 'true',
-                )
-              "
+                {{ openField === field.key ? "닫기" : "수정" }}
+              </button>
+            </div>
+            <div
+              v-if="openField === field.key"
+              :id="`startup-editor-${field.key}`"
+              class="settings-editor"
             >
-              <option value="true">켜기</option>
-              <option value="false">끄기</option>
-            </select>
-            <input
-              v-else-if="field.kind === 'int' || field.kind === 'number'"
-              :id="`startup-${field.key}`"
-              :value="String(draft(field))"
-              type="number"
-              required
-              :step="field.kind === 'int' ? 1 : 'any'"
-              :min="field.minimum ?? undefined"
-              :max="field.maximum ?? undefined"
-              @input="
-                edit(
-                  field.key,
-                  ($event.target as HTMLInputElement).valueAsNumber,
-                )
-              "
-            />
-            <input
-              v-else
-              :id="`startup-${field.key}`"
-              :value="String(draft(field))"
-              :disabled="
-                field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
-              "
-              :maxlength="field.maximum ?? undefined"
-              :required="field.kind === 'text'"
-              @input="
-                edit(field.key, ($event.target as HTMLInputElement).value)
-              "
-            />
-            <label v-if="field.key === 'allowed_guild_ids' && guilds.length">
-              서버 이름으로 추가
-              <select @change="addGuild(field, $event)">
-                <option value="">서버 선택</option>
-                <option
-                  v-for="guild in guilds"
-                  :key="guild.id"
-                  :value="guild.id"
+              <div class="form-field">
+                <label :for="`startup-${field.key}`">{{ field.label }}</label>
+                <details v-if="field.kind === 'multiline'">
+                  <summary>현재 적용된 본문 보기</summary>
+                  <pre>{{ visible(field.current) }}</pre>
+                </details>
+                <textarea
+                  v-if="field.kind === 'multiline'"
+                  :id="`startup-${field.key}`"
+                  :value="String(draft(field))"
+                  :disabled="
+                    field.key === 'bot_admin_ids' &&
+                    !snapshot.can_manage_sensitive
+                  "
+                  :maxlength="field.maximum ?? undefined"
+                  rows="5"
+                  required
+                  @input="
+                    edit(
+                      field.key,
+                      ($event.target as HTMLTextAreaElement).value,
+                    )
+                  "
+                />
+                <select
+                  v-else-if="field.options.length"
+                  :id="`startup-${field.key}`"
+                  :value="String(draft(field))"
+                  @change="
+                    edit(field.key, ($event.target as HTMLSelectElement).value)
+                  "
                 >
-                  {{ guild.name }}
-                </option>
-              </select>
-            </label>
-            <button
-              type="button"
-              :disabled="
-                field.key === 'bot_admin_ids' && !snapshot.can_manage_sensitive
-              "
-              @click="edit(field.key, null)"
-            >
-              기본값으로
-            </button>
+                  <option
+                    v-for="option in field.options"
+                    :key="option"
+                    :value="option"
+                  >
+                    {{ option }}
+                  </option>
+                </select>
+                <select
+                  v-else-if="field.kind === 'bool'"
+                  :id="`startup-${field.key}`"
+                  :value="String(draft(field))"
+                  @change="
+                    edit(
+                      field.key,
+                      ($event.target as HTMLSelectElement).value === 'true',
+                    )
+                  "
+                >
+                  <option value="true">켜기</option>
+                  <option value="false">끄기</option>
+                </select>
+                <input
+                  v-else-if="field.kind === 'int' || field.kind === 'number'"
+                  :id="`startup-${field.key}`"
+                  :value="String(draft(field))"
+                  type="number"
+                  required
+                  :step="field.kind === 'int' ? 1 : 'any'"
+                  :min="field.minimum ?? undefined"
+                  :max="field.maximum ?? undefined"
+                  @input="
+                    edit(
+                      field.key,
+                      ($event.target as HTMLInputElement).valueAsNumber,
+                    )
+                  "
+                />
+                <input
+                  v-else
+                  :id="`startup-${field.key}`"
+                  :value="String(draft(field))"
+                  :disabled="
+                    field.key === 'bot_admin_ids' &&
+                    !snapshot.can_manage_sensitive
+                  "
+                  :maxlength="field.maximum ?? undefined"
+                  :required="field.kind === 'text'"
+                  @input="
+                    edit(field.key, ($event.target as HTMLInputElement).value)
+                  "
+                />
+              </div>
+              <label
+                v-if="field.key === 'allowed_guild_ids' && guilds.length"
+                class="form-field"
+              >
+                서버 이름으로 추가
+                <select @change="addGuild(field, $event)">
+                  <option value="">서버 선택</option>
+                  <option
+                    v-for="guild in guilds"
+                    :key="guild.id"
+                    :value="guild.id"
+                  >
+                    {{ guild.name }}
+                  </option>
+                </select>
+              </label>
+              <div class="settings-actions">
+                <button
+                  type="button"
+                  :disabled="
+                    field.key === 'bot_admin_ids' &&
+                    !snapshot.can_manage_sensitive
+                  "
+                  @click="edit(field.key, null)"
+                >
+                  기본값으로
+                </button>
+              </div>
+            </div>
           </div>
         </article>
       </fieldset>
@@ -603,9 +625,11 @@ onUnmounted(() => {
               )
             "
           />
-          <button type="button" @click="credentials[item.provider] = null">
-            배포 기본 키로
-          </button>
+          <div class="settings-actions">
+            <button type="button" @click="credentials[item.provider] = null">
+              배포 기본 키로
+            </button>
+          </div>
           <small v-if="item.provider in credentials">{{
             credentials[item.provider] === null
               ? "배포 기본 키로 변경"
@@ -638,7 +662,7 @@ onUnmounted(() => {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 0.65rem;
+  padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: 0.45rem;
   background: var(--surface-raised);
@@ -671,18 +695,12 @@ onUnmounted(() => {
 }
 .startup-field {
   display: grid;
-  gap: 0.6rem;
+  gap: var(--space-3);
   padding: var(--space-3) 0;
   min-width: 0;
 }
 .startup-field + .startup-field {
   border-top: 1px solid var(--line);
-}
-.startup-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0.75rem;
 }
 .startup-summary,
 .startup-next {
@@ -697,28 +715,16 @@ onUnmounted(() => {
   color: var(--accent);
 }
 .startup-rule-preview {
-  padding: 0.75rem 0;
+  padding: var(--space-3) 0;
 }
-.startup-editor {
-  display: grid;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border-radius: 0.35rem;
-  background: var(--surface-strong);
-}
-.startup-editor pre {
+.settings-editor pre {
   max-height: 12rem;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.startup-field input,
-.startup-field textarea,
-.startup-field select {
+.startup-field input[type="password"] {
   width: 100%;
-}
-.startup-field button,
-.startup-editor button {
-  justify-self: start;
+  min-width: 0;
 }
 </style>
